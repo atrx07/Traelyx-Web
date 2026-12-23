@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traelyx — driving telemetry that shows its work</title>
+<meta name="description" content="Traelyx is an open-source, local-first driving telemetry platform. Record a drive with your phone, replay it, and see the evidence behind every score. No account, no cloud, no black box.">
+<meta name="theme-color" content="#0B0E12">
+<meta property="og:title" content="Traelyx — driving telemetry that shows its work">
+<meta property="og:description" content="Open-source, local-first driving telemetry. Record. Replay. Explain. No account required.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0E12'/%3E%3Cpath d='M7 22c4-1 5-3 5-6s1-6 6-7' stroke='%2387A5FF' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='9' r='2.6' fill='%2368D3A4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./assets/css/fonts.css">
+<link rel="stylesheet" href="./assets/css/base.css">
+<script>
+  document.documentElement.className = 'js';
+  // If the module graph never boots (no WebGL, blocked request, script error),
+  // reveal everything instead of leaving the copy hidden behind .reveal.
+  window.setTimeout(function () {
+    if (!window.__traelyxReady) document.documentElement.classList.add('no-boot');
+  }, 3500);
+</script>
+</head>
+<body>
+
+<div class="bg-canvas" aria-hidden="true">
+  <canvas id="gl-bg"></canvas>
+  <div class="bg-veil"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
+<div class="scroll-progress" aria-hidden="true"><i id="scrollbar"></i></div>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Traelyx home">
+    <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="currentColor" stroke-opacity=".18"/>
+      <path d="M7 23c4.5-1.2 5.6-3.6 5.6-6.8 0-3.4 1.4-6.2 6.6-7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="20.4" cy="8.6" r="2.4" fill="var(--green)"/>
+    </svg>
+    <span class="brand__word">traelyx</span>
+    <span class="brand__tag">v0.1&nbsp;·&nbsp;M8</span>
+  </a>
+
+  <nav class="nav__links" aria-label="Sections">
+    <a href="#principles">Local-first</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#replay">Replay</a>
+    <a href="#dna">Drive DNA</a>
+    <a href="#integrity">Integrity</a>
+    <a href="#source">Source</a>
+  </nav>
+
+  <div class="nav__cta">
+    <a class="btn btn--ghost btn--sm" href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <a class="btn btn--primary btn--sm" href="#replay">Watch a drive <span class="arr">↓</span></a>
+  </div>
+
+  <button class="nav__burger" id="burger" aria-label="Open menu" aria-expanded="false">
+    <span></span><span></span>
+  </button>
+</header>
+
+<main id="main">
+
+<!-- ═════════════════════════════ HERO ═════════════════════════════ -->
+<section class="hero" id="top" data-scene="hero">
+  <div class="hero__inner">
+    <p class="kicker reveal"><i class="dot"></i> Open source · local-first · Android</p>
+
+    <h1 class="hero__title">
+      <span class="line reveal" style="--d:.05s">Driving telemetry</span>
+      <span class="line reveal" style="--d:.12s">that <em>shows</em></span>
+      <span class="line reveal" style="--d:.19s">its work.</span>
+    </h1>
+
+    <p class="hero__lead reveal" style="--d:.3s">
+      Traelyx turns the phone in your pocket into a telemetry instrument — recording the drive,
+      deriving the evidence, and explaining every number it prints. No account. No cloud.
+      No black box.
+    </p>
+
+    <div class="hero__actions reveal" style="--d:.38s">
+      <a class="btn btn--primary btn--lg" href="#replay">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5L4 2.5Z"/></svg>
+        Replay a sample drive
+      </a>
+      <a class="btn btn--ghost btn--lg" href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">
+        Read the source <span class="arr">↗</span>
+      </a>
+    </div>
+
+    <ul class="hero__facts reveal" style="--d:.46s">
+      <li><b>Apache-2.0</b><span>source licence</span></li>
+      <li><b>Flutter&nbsp;+&nbsp;Kotlin</b><span>Dart pipeline, native recorder</span></li>
+      <li><b>0&nbsp;required</b><span>accounts or network</span></li>
+      <li><b>Pre-release</b><span>M8 hardening · distribution held</span></li>
+    </ul>
+  </div>
+
+  <!-- live sample HUD -->
+  <aside class="hero-hud" aria-label="Sample telemetry readout">
+    <div class="hero-hud__top">
+      <span class="tick"></span><span>sample drive · synthetic fixture</span>
+    </div>
+    <div class="hero-hud__row">
+      <div class="readout"><span class="readout__label">speed</span><span class="readout__val" id="hud-speed">—</span><span class="readout__unit">km/h</span></div>
+      <div class="readout"><span class="readout__label">long. g</span><span class="readout__val" id="hud-ax">—</span><span class="readout__unit">m/s²</span></div>
+      <div class="readout"><span class="readout__label">lat. g</span><span class="readout__val" id="hud-ay">—</span><span class="readout__unit">m/s²</span></div>
+      <div class="readout"><span class="readout__label">conf.</span><span class="readout__val" id="hud-conf">—</span><span class="readout__unit">%</span></div>
+    </div>
+    <canvas id="hud-spark" width="300" height="40" aria-hidden="true"></canvas>
+  </aside>
+
+  <a class="hero__scroll" href="#principles" aria-label="Scroll to content"><span></span></a>
+</section>
+
+<!-- ═════════════════════════════ PRINCIPLES ═════════════════════════════ -->
+<section class="section" id="principles" data-scene="principles">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="kicker reveal">01 — the contract</p>
+      <h2 class="h2 reveal">Local-first isn’t a setting.<br><span class="dim">It’s the architecture.</span></h2>
+      <p class="lead reveal">The phone is the authoritative recorder. Cloud features enhance Traelyx; they
+        don’t define whether it works. Pull the network and the core loop keeps writing the same trip.</p>
+    </header>
+
+    <div class="contract">
+      <div class="contract__copy">
+        <p class="reveal">Raw high-frequency telemetry never leaves the device by default. What can sync is
+          a <b>compact summary you explicitly choose</b> — and the app tells you exactly what’s in it.</p>
+        <p class="reveal">Every consequential number is inspectable: the evidence window that produced it,
+          the algorithm and schema versions that shaped it, and how confident the sensor stream was when it was measured.</p>
+        <p class="reveal">When the signal is bad, the score is softened and labelled. Traelyx would rather say
+          <em>“insufficient data”</em> than invent precision it didn’t measure.</p>
+      </div>
+
+      <div class="contract__panel reveal" id="offline-demo">
+        <div class="panel__head">
+          <span class="panel__title">capability matrix</span>
+          <button class="switch" id="net-toggle" role="switch" aria-checked="true" aria-label="Network available">
+            <span class="switch__track"><i class="switch__thumb"></i></span>
+            <span class="switch__label" id="net-label">Network on</span>
+          </button>
+        </div>
+
+        <div class="caps">
+          <div class="caps__group">
+            <span class="caps__title">on device</span>
+            <ul>
+              <li><span>Record a drive</span><i class="chip chip--ok">works</i></li>
+              <li><span>Derive &amp; filter telemetry</span><i class="chip chip--ok">works</i></li>
+              <li><span>Event evidence</span><i class="chip chip--ok">works</i></li>
+              <li><span>Scoring &amp; Drive DNA</span><i class="chip chip--ok">works</i></li>
+              <li><span>Route replay</span><i class="chip chip--ok">works</i></li>
+              <li><span>Export &amp; delete</span><i class="chip chip--ok">works</i></li>
+            </ul>
+          </div>
+          <div class="caps__group caps__group--cloud">
+            <span class="caps__title">optional cloud</span>
+            <ul>
+              <li><span>Account &amp; cross-device sync</span><i class="chip" data-cloud>idle</i></li>
+              <li><span>Friends &amp; class leaderboards</span><i class="chip" data-cloud>idle</i></li>
+              <li><span>Guardian alerts</span><i class="chip" data-cloud>idle</i></li>
+              <li><span>Bring-your-own-key commentary</span><i class="chip" data-cloud>idle</i></li>
+            </ul>
+            <p class="caps__note" id="net-note">Optional layer online. Nothing above is required for the column on the left.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ PIPELINE ═════════════════════════════ -->
+<section class="section section--pipeline" id="pipeline" data-scene="pipeline">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="kicker reveal">02 — telemetry pipeline</p>
+      <h2 class="h2 reveal">From sensor to sentence,<br><span class="dim">one auditable chain.</span></h2>
+    </header>
+
+    <div class="pipe">
+      <div class="pipe__sticky">
+        <div class="pipe__meter">
+          <span class="pipe__count"><b id="pipe-index">01</b><small>/ 06</small></span>
+          <h3 id="pipe-title">Acquire</h3>
+          <p id="pipe-sub">Native Kotlin owns the clock and the radio; Flutter owns the meaning.</p>
+        </div>
+        <div class="pipe__track" aria-hidden="true">
+          <i id="pipe-line"></i>
+          <span class="pipe__nodes" id="pipe-nodes"></span>
+        </div>
+        <dl class="pipe__meta">
+          <div><dt>platform</dt><dd>Android · Flutter + Kotlin</dd></div>
+          <div><dt>raw data</dt><dd>stays on device</dd></div>
+          <div><dt>derived data</dt><dd>versioned, replayable</dd></div>
+        </dl>
+      </div>
+
+      <ol class="pipe__steps">
+        <li class="pipe__step" data-title="Acquire" data-sub="Native Kotlin owns the clock and the radio; Flutter owns the meaning.">
+          <span class="pipe__num">01</span>
+          <h3>Acquire</h3>
+          <p>A foreground service takes GNSS fixes and IMU samples directly from the platform, with
+            authoritative sensor timestamps. It survives screen-off, lifecycle churn and network loss
+            — and reports its own acquisition health.</p>
+          <code class="mono">SensorManager → frame@{t} → ring buffer</code>
+        </li>
+        <li class="pipe__step" data-title="Buffer" data-sub="A trip that dies mid-write is still a trip.">
+          <span class="pipe__num">02</span>
+          <h3>Buffer</h3>
+          <p>Raw samples are written to crash-safe local chunks. The recorder fails loudly instead of
+            dropping a drive quietly, and corrupted segments are isolated for inspection rather than
+            poisoning the database.</p>
+          <code class="mono">chunk.n → verified → local store</code>
+        </li>
+        <li class="pipe__step" data-title="Derive" data-sub="Confidence travels with every derived value.">
+          <span class="pipe__num">03</span>
+          <h3>Derive</h3>
+          <p>Timestamps are aligned, frames filtered and physical quantities computed in the Dart
+            pipeline. Every derived channel carries the confidence of the input that produced it,
+            so a noisy hill or a tunnel can’t masquerade as a precise measurement.</p>
+          <code class="mono">align → filter → derive → confidence</code>
+        </li>
+        <li class="pipe__step" data-title="Detect" data-sub="Deterministic evidence first. Anything learned is a witness, not a judge.">
+          <span class="pipe__num">04</span>
+          <h3>Detect</h3>
+          <p>Ten manoeuvre types are derived from governed evidence windows — with an explicit confidence
+            and integrity state in front of them. ML evidence stays versioned, auditable and never
+            becomes the sole basis for a safety or scoring decision.</p>
+          <code class="mono">events[] → {window, peak, confidence, version}</code>
+        </li>
+        <li class="pipe__step" data-title="Score" data-sub="No max-speed reward. No accusation of intent. No invented confidence.">
+          <span class="pipe__num">05</span>
+          <h3>Score</h3>
+          <p>Scoring is versioned and evidence-linked, so a score can be re-traced to the exact windows
+            that shaped it. Integrity is audited before ranking ever happens — cautious labels
+            (Verified, Questionable, Unranked), not accusations.</p>
+          <code class="mono">audit → score v1 → reason paths</code>
+        </li>
+        <li class="pipe__step" data-title="Explain" data-sub="One verified evidence set, five surfaces reading it.">
+          <span class="pipe__num">06</span>
+          <h3>Explain</h3>
+          <p>Drive DNA, the synchronized replay, commentary and export all read the same evidence.
+            The user can see which trips built a baseline, which windows produced an event, and
+            which numbers have too little history to exist yet.</p>
+          <code class="mono">evidence → DNA · replay · commentary · export</code>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ REPLAY ═════════════════════════════ -->
+<section class="section section--replay" id="replay" data-scene="replay">
+  <div class="wrap">
+    <header class="sec-head sec-head--split">
+      <div>
+        <p class="kicker reveal">03 — interactive</p>
+        <h2 class="h2 reveal">One time axis.<br><span class="dim">Everything in sync.</span></h2>
+      </div>
+      <p class="lead reveal">Scrub a full lap. The route, the speed trace, the g-load, the event
+        windows and the road commentary all share a single clock — the same replay the app
+        plays offline. <span class="mono muted">drag the scene to orbit</span></p>
+    </header>
+
+    <figure class="replay" id="replay-fig">
+      <div class="replay__stage" id="replay-stage">
+        <canvas id="gl-replay" aria-label="3D route replay of a sample drive"></canvas>
+
+        <div class="hud">
+          <div class="hud__speed">
+            <span class="hud__num" id="r-speed">0</span>
+            <span class="hud__unit">km/h</span>
+          </div>
+
+          <div class="hud__bars">
+            <div class="bar-row"><label>accel</label><div class="bar"><i id="bar-ax"></i></div><span id="val-ax">0.0</span></div>
+            <div class="bar-row"><label>lateral</label><div class="bar"><i id="bar-ay"></i></div><span id="val-ay">0.0</span></div>
+            <div class="bar-row"><label>confidence</label><div class="bar bar--conf"><i id="bar-conf"></i></div><span id="val-conf">100%</span></div>
+          </div>
+
+          <div class="hud__clock">
+            <span class="mono" id="r-clock">00:00</span>
+            <span class="mono muted">/ <span id="r-total">00:00</span></span>
+          </div>
+        </div>
+
+        <div class="bubble" id="bubble" aria-live="polite">
+          <span class="bubble__icon" aria-hidden="true">◍</span>
+          <span class="bubble__text" id="bubble-text">commentary off</span>
+        </div>
+
+        <div class="event-pop" id="event-pop" hidden>
+          <span class="event-pop__dot"></span>
+          <div>
+            <b id="event-title">—</b>
+            <span id="event-detail" class="mono">—</span>
+          </div>
+        </div>
+
+        <div class="stage-hint mono" id="stage-hint">drag to orbit · scroll to continue</div>
+      </div>
+
+      <div class="replay__controls">
+        <button class="iconbtn" id="btn-play" aria-label="Play replay">
+          <svg class="ic-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5L4 2.5Z"/></svg>
+          <svg class="ic-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+        </button>
+
+        <button class="iconbtn iconbtn--reset" id="btn-reset" aria-label="Restart replay">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.8h2.8"/></svg>
+        </button>
+
+        <div class="scrub">
+          <div class="scrub__events" id="scrub-events" aria-hidden="true"></div>
+          <input type="range" id="scrub" min="0" max="1" step="0.0002" value="0" aria-label="Replay position">
+        </div>
+
+        <div class="segmented" id="speed-seg" role="group" aria-label="Replay speed">
+          <button data-rate="0.5" aria-pressed="false">0.5×</button>
+          <button data-rate="1" class="on" aria-pressed="true">1×</button>
+          <button data-rate="2" aria-pressed="false">2×</button>
+        </div>
+
+        <div class="segmented segmented--tones" id="tone-seg" role="group" aria-label="Commentary tone">
+          <button data-tone="silent" aria-pressed="false">silent</button>
+          <button data-tone="dry" class="on" aria-pressed="true">dry</button>
+          <button data-tone="wry" aria-pressed="false">wry</button>
+        </div>
+      </div>
+
+      <div class="replay__charts">
+        <div class="chart">
+          <div class="chart__head"><span class="mono">speed · km/h</span><span class="mono muted" id="chart-speed-note">peak 90</span></div>
+          <canvas id="chart-speed"></canvas>
+        </div>
+        <div class="chart">
+          <div class="chart__head"><span class="mono">g-load · m/s²</span>
+            <span class="legend mono"><i class="lg lg--ax"></i>long <i class="lg lg--ay"></i>lat</span></div>
+          <canvas id="chart-g"></canvas>
+        </div>
+      </div>
+
+      <figcaption class="replay__cap">
+        <span class="chip chip--ok">Verified</span>
+        <span>Sample drive: deterministic synthetic fixture, 4.4 km, derived from route geometry — not a real user trip.
+        The replay renders the same evidence model the app uses, with every event tied to a window.</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ DRIVE DNA ═════════════════════════════ -->
+<section class="section" id="dna" data-scene="dna">
+  <div class="wrap">
+    <header class="sec-head sec-head--split">
+      <div>
+        <p class="kicker reveal">04 — drive dna</p>
+        <h2 class="h2 reveal">A fingerprint,<br><span class="dim">not a verdict.</span></h2>
+      </div>
+      <p class="lead reveal">Five dimensions, each with its own eligibility rules. A dimension only exists
+        once at least five comparable trips back it — below that, Traelyx shows its state and stays quiet.
+        Move the history slider and watch the profile refuse to invent itself.</p>
+    </header>
+
+    <div class="dna">
+      <div class="dna__viz">
+        <svg id="radar" viewBox="-46 -6 512 432" role="img" aria-label="Drive DNA radar profile"></svg>
+        <div class="dna__state">
+          <span class="mono muted">profile state</span>
+          <b id="dna-state">established</b>
+          <span class="mono muted" id="dna-tripslabel">48 eligible trips</span>
+        </div>
+      </div>
+
+      <div class="dna__side">
+        <div class="dna__controls reveal">
+          <label for="trip-slider" class="mono muted">valid trips in cohort</label>
+          <input type="range" id="trip-slider" min="0" max="60" step="1" value="48" aria-label="Number of valid trips">
+          <div class="dna__ticks mono"><span>0</span><span>5</span><span>12</span><span>48</span><span>60</span></div>
+        </div>
+
+        <ul class="dims" id="dims"></ul>
+
+        <p class="dna__note reveal">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M8 1.5 1.8 13.2h12.4L8 1.5Zm0 4.2v3.4m0 2.2v.1"/></svg>
+          Every dimension keeps the exact contributing trip IDs, its eligible/candidate counts and the version set behind it.
+          Lifecycle: <span class="mono">uncalibrated → emerging → established → recalibrating</span>.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ INTEGRITY ═════════════════════════════ -->
+<section class="section" id="integrity" data-scene="integrity">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="kicker reveal">05 — integrity &amp; confidence</p>
+      <h2 class="h2 reveal">Before it ranks,<br><span class="dim">it asks whether the data deserves to.</span></h2>
+    </header>
+
+    <div class="grid3">
+      <article class="card card--wide reveal">
+        <h3 class="card__h">Integrity states are cautious labels</h3>
+        <p class="card__p">Inconsistent timestamps, mock-location flags, low-quality or corrupted segments
+          are audited before a trip can be ranked. The outcome is never an accusation — it’s a state you can inspect.</p>
+
+        <div class="verdicts" id="verdicts" role="group" aria-label="Integrity states">
+          <button class="verdict verdict--ok" data-v="verified" aria-pressed="true">
+            <b>Verified</b><span>usable for scoring &amp; baselines</span>
+          </button>
+          <button class="verdict" data-v="questionable" aria-pressed="false">
+            <b>Questionable</b><span>shown, but not ranked</span>
+          </button>
+          <button class="verdict" data-v="unranked" aria-pressed="false">
+            <b>Unranked</b><span>kept for the record, outside comparison</span>
+          </button>
+        </div>
+        <p class="card__foot mono" id="verdict-note">state: verified — evidence checks passed</p>
+      </article>
+
+      <article class="card reveal">
+        <h3 class="card__h">Telemetry confidence is a first-class channel</h3>
+        <p class="card__p">When GNSS drops under a bridge, confidence dips and the maths gets humble:
+          values are softened, thresholds widen, and the event is labelled rather than deleted.</p>
+        <svg class="mini-chart" id="conf-chart" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="card__foot mono">gnss confidence · underpass at 62% of the lap</p>
+      </article>
+
+      <article class="card reveal">
+        <h3 class="card__h">Ten manoeuvre types, zero drama</h3>
+        <p class="card__p">Events are loops of evidence with a peak, a window and a confidence — not adjectives.
+          Humour may be layered on top; it never changes the classification.</p>
+        <div class="types" aria-hidden="true">
+          <span>brake</span><span>accel</span><span>corner</span><span>swerve</span><span>speed</span>
+          <span>jerk</span><span>bump</span><span>stop</span><span>launch</span><span>coast</span>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ GUARDIAN ═════════════════════════════ -->
+<section class="section section--guardian" id="guardian" data-scene="guardian">
+  <div class="wrap">
+    <div class="guardian">
+      <div class="guardian__copy">
+        <p class="kicker reveal">06 — guardian connect</p>
+        <h2 class="h2 reveal">Safety that asks first,<br><span class="dim">every single time.</span></h2>
+        <p class="lead reveal">An opt-in trusted-contact layer built on explicit permissions — not default
+          surveillance. Pairing takes a private invitation and two-sided confirmation; every permission
+          preference is revocable, and both sides can see the journal.</p>
+        <ul class="ticks reveal">
+          <li>Private invitation, two-sided confirmation</li>
+          <li>Per-permission preferences you can revoke</li>
+          <li>Event-triggered alerts, not continuous location sharing</li>
+          <li>Opt out entirely and nothing breaks</li>
+        </ul>
+      </div>
+
+      <div class="guardian__card reveal">
+        <div class="gc__head">
+          <span class="mono muted">guardian pairing</span>
+          <span class="chip chip--ok" id="gc-chip">paired</span>
+        </div>
+        <div class="gc__row">
+          <span class="mono muted">recipient</span><b>trusted contact · confirmed</b>
+          <button class="switch switch--sm" id="gc-toggle" role="switch" aria-checked="true" aria-label="Guardian alerts enabled">
+            <span class="switch__track"><i class="switch__thumb"></i></span>
+          </button>
+        </div>
+        <ul class="gc__perms" id="gc-perms">
+          <li><span>Detected severe event</span><i class="chip" data-perm>on</i></li>
+          <li><span>Trip ended safely</span><i class="chip" data-perm>on</i></li>
+          <li><span>Live location stream</span><i class="chip chip--off" data-perm>off</i></li>
+          <li><span>Trip history</span><i class="chip chip--off" data-perm>off</i></li>
+        </ul>
+        <div class="gc__journal mono" id="gc-journal">
+          <span>09:41:07</span><span>invitation sent · pending</span>
+          <span>09:41:22</span><span>recipient confirmed</span>
+          <span>09:42:10</span><span>permissions recorded · revocable</span>
+        </div>
+        <p class="card__foot mono">If the pair is revoked, the journal records who revoked what and when.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ SOURCE ═════════════════════════════ -->
+<section class="section section--source" id="source" data-scene="source">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="kicker reveal">07 — open source</p>
+      <h2 class="h2 reveal">Read it. Build it.<br><span class="dim">Break it, then tell us.</span></h2>
+      <p class="lead reveal">One repository, one honest roadmap, four CI jobs on every change. The documentation is
+        the spec — every milestone has to pass its validation gates before it can be called done.</p>
+    </header>
+
+    <div class="source">
+      <a class="repo reveal" href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">
+        <div class="repo__top">
+          <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span class="repo__name">atrx07 / Traelyx</span>
+          <span class="arr">↗</span>
+        </div>
+        <p class="repo__desc">Local first drive telemetry and scoring audit</p>
+        <div class="repo__stats">
+          <div><b id="stat-lang">Dart + Kotlin</b><span>Flutter UI · native recorder</span></div>
+          <div><b>Apache-2.0</b><span>licence</span></div>
+          <div><b>4 jobs</b><span>CI per change</span></div>
+        </div>
+      </a>
+
+      <div class="stack reveal">
+        <span class="mono muted">the stack</span>
+        <ul class="chips">
+          <li>Flutter</li><li>Dart</li><li>Kotlin</li><li>Riverpod</li><li>go_router</li>
+          <li>Drift · SQLite</li><li>MapLibre</li><li>PyTorch</li><li>ExecuTorch</li><li>Supabase</li>
+        </ul>
+      </div>
+
+      <div class="status reveal">
+        <span class="mono muted">release status</span>
+        <div class="status__row"><i class="dot dot--amber"></i><b>Pre-release · M8 hardening</b></div>
+        <p>Signed APK builds are verified locally; the public distribution channel is <b>held</b> until the
+          remaining acceptance gates pass. No silent uploads, no fake confidence — including about shipping.</p>
+        <a class="btn btn--ghost btn--sm" href="https://github.com/atrx07/Traelyx/blob/main/STATUS.md" target="_blank" rel="noopener">Read STATUS.md <span class="arr">↗</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════════ CLOSING ═════════════════════════════ -->
+<section class="closing" data-scene="closing">
+  <div class="wrap">
+    <p class="kicker reveal">the short version</p>
+    <h2 class="closing__title reveal">If a number can’t be <em>explained</em>,<br>it doesn’t belong on the screen.</h2>
+    <div class="closing__actions reveal">
+      <a class="btn btn--primary btn--lg" href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">Star on GitHub <span class="arr">↗</span></a>
+      <a class="btn btn--ghost btn--lg" href="#replay">Back to the replay</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__in">
+    <div class="footer__brand">
+      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+        <path d="M7 23c4.5-1.2 5.6-3.6 5.6-6.8 0-3.4 1.4-6.2 6.6-7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="20.4" cy="8.6" r="2.4" fill="var(--green)"/>
+      </svg>
+      <span>Traelyx</span>
+      <span class="muted">— local-first driving telemetry</span>
+    </div>
+    <div class="footer__links">
+      <a href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/atrx07/Traelyx/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+      <a href="https://github.com/atrx07/Traelyx/blob/main/PROJECT.md" target="_blank" rel="noopener">Product principles</a>
+      <a href="https://github.com/atrx07/Traelyx/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>
+    </div>
+    <p class="footer__note mono">Sample drive on this page is a synthetic fixture. © Traelyx contributors.</p>
+  </div>
+</footer>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./assets/vendor/three/build/three.module.js",
+    "three/addons/": "./assets/vendor/three/examples/jsm/"
+  }
+}
+</script>
+
+<!--
+  Served over http(s): the ES modules load natively (dev-friendly, unbundled).
+  Opened from disk (file://): module imports are blocked by CORS, so we fall
+  back to the pre-built IIFE bundle. Rebuild it with `npm run build`.
+-->
+<script>
+  (function () {
+    var fromDisk = location.protocol === 'file:';
+    var s = document.createElement('script');
+    if (fromDisk) {
+      s.src = './assets/js/app.bundle.js';
+      s.async = false;
+      document.body.appendChild(s);
+    } else {
+      s.type = 'module';
+      s.src = './assets/js/main.js';
+      document.body.appendChild(s);
+    }
+  })();
+</script>
+</body>
+</html>

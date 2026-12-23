@@ -1,0 +1,11 @@
+# Normalise line endings: LF in the repo, checked out per-platform.
+* text=auto eol=lf
+
+# Binary assets — never touch
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.webp binary
+
+# Generated bundle: don't diff it in review
+assets/js/app.bundle.js linguist-generated=true -diff
