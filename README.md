@@ -6,7 +6,7 @@ the open-source, local-first driving telemetry platform.
 No framework, no build step required. Three.js is vendored locally and fonts are
 self-hosted, so the page works completely offline.
 
-**Live:** https://traelyx-web.pages.dev — deployed by Cloudflare Pages from `main`.
+**Live:** https://traelyx.pages.dev — deployed by Cloudflare Pages from `main`.
 
 ## Run it
 
@@ -102,7 +102,7 @@ from a terminal, an IDE task, or a Python subprocess.
 
 ## Deploy (Cloudflare Pages)
 
-`traelyx-web.pages.dev` is a Pages project connected to this GitHub repo:
+`traelyx.pages.dev` is a Pages project connected to this GitHub repo:
 
 | Setting | Value |
 |---|---|
