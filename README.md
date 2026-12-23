@@ -30,8 +30,9 @@ assets/
   js/
     drive.js                deterministic synthetic drive generator (pure, no three.js)
     scene-bg.js             background point-cloud terrain (three.js, custom GLSL)
-    scene-replay.js         the 3D replay: route tube, event beacons, orbit controls
-    main.js                 controller: HUD, charts, radar, toggles, scroll sync
+    scene-hero.js           the hero's Drive DNA signature in 3D (arc rings, pointer parallax)
+    scene-replay.js         the 3D replay: data-driven ribbon, beacons, orbit controls
+    main.js                 controller: HUD, charts, DNA rings, toggles, pointer layer
     app.bundle.js           built artifact (npm run build) — do not edit by hand
   vendor/
     three/                  three.js r169 + OrbitControls, postprocessing, shaders
@@ -42,14 +43,17 @@ assets/
 
 | Section | Interaction |
 |---|---|
-| Hero | live sample HUD that plays a slow lap; background terrain drifts with scroll |
+| Hero | the Drive DNA signature in 3D (five arc rings, pointer-parallaxed); live sample HUD on a slow lap |
 | 01 Local-first | “network on / airplane mode” switch — the on-device column never changes |
 | 02 Pipeline | scroll-driven stepper through the six stages, sticky panel + progress rail |
-| 03 Replay | **3D route** you can drag to orbit, scrub, play at 0.5×/1×/2×, with synced speed + g-load charts, event beacons, event popups and three commentary tones |
-| 04 Drive DNA | radar chart + history slider: below 5 trips every dimension says *insufficient data* rather than inventing a score |
+| 03 Replay | **3D route** you can drag to orbit, scrub, play at 0.5×/1×/2×, with synced speed + g-load charts and commentary. The ribbon is data-driven: colour = speed, thickness = lateral load, desaturation = low GNSS confidence |
+| 04 Drive DNA | the app's real **concentric-arc signature** (port of `drive_dna_signature.dart`) + history slider: missing evidence draws tick marks instead of inventing a score |
 | 05 Integrity | clickable Verified / Questionable / Unranked states; GNSS confidence ribbon |
 | 06 Guardian | toggle pairing → permissions revoke, an audit journal entry is added |
 | 07 Source | repo card, stack chips, honest release status |
+
+Pointer layer: magnetic CTAs, a cursor spotlight on cards, hero 3D parallax on the
+background field — all delegated, rAF-throttled and skipped under reduced motion.
 
 Accessibility: skip link, focus-visible rings, `aria-pressed` on segmented controls,
 `role="switch"` on toggles, `prefers-reduced-motion` honoured (behaviour is explicit,

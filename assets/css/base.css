@@ -182,6 +182,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   will-change: transform;
 }
 .btn:active { transform: scale(.97); }
+.btn { transition: transform .35s var(--ease), background .25s, border-color .25s, color .25s, box-shadow .3s; }
 .btn .arr { font-size: .85em; opacity: .8; }
 
 .btn--primary {
@@ -245,16 +246,42 @@ section[id], .closing { scroll-margin-top: 76px; }
 
 .hero {
   position: relative; z-index: 1; min-height: 100svh;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: clamp(120px, 16vh, 200px) var(--pad) 90px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+  padding: clamp(104px, 13vh, 168px) var(--pad) 78px;
   max-width: var(--maxw); margin: 0 auto;
 }
-.hero__inner { max-width: 980px; }
+/* copy owns the left; the signature object + HUD own the right column */
+.hero__inner { position: relative; z-index: 2; }
+.hero__side { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+/* the hero subject: the Drive DNA signature, in 3D, on the right of the fold */
+.hero__object {
+  position: relative;
+  width: min(100%, 560px, 46vh);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+#gl-hero { width: 100%; height: 100%; display: block; }
+.hero__objectcap {
+  position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%);
+  font-size: .6rem; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--text-3); white-space: nowrap;
+}
+/* below 1360 the right column drops under the copy */
+@media (max-width: 1360px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero__side { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 18px; }
+  .hero__object { width: min(48vw, 380px); }
+  .hero-hud { flex: 1 1 300px; width: auto; max-width: 360px; }
+}
 
 .hero__title {
   font-family: var(--font-d); font-weight: 600;
-  font-size: clamp(2.6rem, 7.4vw, 6.6rem); line-height: .98; letter-spacing: -0.045em;
-  margin-bottom: 28px;
+  font-size: clamp(2.4rem, 6.2vw, 5.4rem); line-height: .98; letter-spacing: -0.045em;
+  margin-bottom: 24px;
 }
 .hero__title .line { display: block; overflow: hidden; }
 .hero__title em {
@@ -279,8 +306,8 @@ section[id], .closing { scroll-margin-top: 76px; }
 
 /* HUD */
 .hero-hud {
-  position: absolute; right: var(--pad); bottom: 92px;
-  width: 296px; padding: 16px 18px 12px;
+  position: relative;
+  width: 296px; max-width: 100%; padding: 16px 18px 12px;
   border: 1px solid var(--line); border-radius: var(--r-md);
   background: rgba(11, 14, 18, 0.55);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
@@ -531,10 +558,43 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 /* ────────────────────────────── drive dna ────────────────────────────── */
 
 .dna { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 80px); align-items: center; }
-.dna__viz { position: relative; max-width: 480px; width: 100%; margin: 0 auto; }
-#radar { width: 100%; height: auto; overflow: visible; }
+.dna__viz { position: relative; max-width: 520px; width: 100%; margin: 0 auto; }
+
+/* the app's signature: concentric dimension arcs around a centre badge */
+.signature { position: relative; width: 100%; aspect-ratio: 1; }
+#dna-rings {
+  width: 100%; height: 100%; overflow: visible; display: block;
+  filter: drop-shadow(0 0 30px rgba(135, 165, 255, 0.10));
+}
+.signature__core {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 33%; aspect-ratio: 1; border-radius: 50%;
+  background: var(--ink-950);
+  border: 1px solid var(--line-strong);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; text-align: center;
+  box-shadow: 0 0 0 10px rgba(11, 14, 18, .55), 0 0 60px 8px rgba(135, 165, 255, .10);
+}
+.signature__core b {
+  font-family: var(--font-d); font-weight: 500;
+  font-size: clamp(1.7rem, 3.4vw, 2.5rem); letter-spacing: -0.04em; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.signature__core span {
+  font-family: var(--font-m); font-size: .56rem; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--text-3);
+}
+
+.dna__legend {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px;
+  margin-top: 18px; font-family: var(--font-m); font-size: .6rem;
+  letter-spacing: .05em; color: var(--text-3);
+}
+.dna__legenditem { display: inline-flex; align-items: center; gap: 6px; }
+.dna__legenditem i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; transition: opacity .3s; }
+
 .dna__state {
-  position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%);
+  margin-top: 18px;
   display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
 }
 .dna__state b { font-family: var(--font-d); font-size: 1.06rem; font-weight: 500; letter-spacing: -0.02em; }
@@ -551,13 +611,14 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   transition: opacity .3s;
 }
 .dims li.is-missing { opacity: .45; }
-.dims__name { font-family: var(--font-d); font-size: .96rem; font-weight: 500; letter-spacing: -0.015em; }
+.dims__name { font-family: var(--font-d); font-size: .96rem; font-weight: 500; letter-spacing: -0.015em; display: flex; align-items: center; gap: 8px; }
+.dims__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; transition: opacity .3s; }
 .dims__sub { font-family: var(--font-m); font-size: .58rem; color: var(--text-3); letter-spacing: .05em; }
 .dims__val { text-align: right; font-family: var(--font-d); font-size: 1.16rem; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .dims__val small { font-family: var(--font-m); font-size: .58rem; color: var(--text-3); font-weight: 400; margin-left: 2px; }
 .dims__val.is-missing { font-family: var(--font-m); font-size: .62rem; color: var(--amber); letter-spacing: .06em; text-transform: uppercase; }
 .dims__bar { grid-column: 1 / -1; height: 2px; border-radius: 2px; background: rgba(165,175,186,.1); overflow: hidden; }
-.dims__bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, rgba(135,165,255,.4), var(--blue)); transition: width .8s var(--ease); border-radius: 2px; }
+.dims__bar i { display: block; height: 100%; width: 0; transition: width .8s var(--ease); border-radius: 2px; }
 
 .dna__note { display: flex; gap: 10px; margin-top: 22px; font-size: .78rem; color: var(--text-3); line-height: 1.55; }
 .dna__note svg { flex-shrink: 0; margin-top: 2px; color: var(--amber); }
@@ -565,12 +626,23 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 /* ────────────────────────────── integrity ────────────────────────────── */
 
 .grid3 { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 16px; align-items: stretch; }
+.card, .repo, .guardian__card, .contract__panel, .stack, .status { position: relative; isolation: isolate; }
+.card::before, .repo::before, .guardian__card::before, .contract__panel::before, .stack::before, .status::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(135, 165, 255, .10), transparent 70%);
+  opacity: 0; transition: opacity .4s var(--ease);
+}
+.card:hover::before, .repo:hover::before, .guardian__card:hover::before,
+.contract__panel:hover::before, .stack:hover::before, .status:hover::before { opacity: 1; }
+
 .card {
   position: relative; padding: 24px 24px 20px; border-radius: var(--r-lg); border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(27, 34, 44, .5), rgba(19, 24, 32, .35));
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   display: flex; flex-direction: column;
 }
+.card { transition: border-color .35s var(--ease), transform .35s var(--ease), background .35s var(--ease); }
+.card:hover { border-color: rgba(135, 165, 255, .32); transform: translateY(-3px); }
 .card__h { font-family: var(--font-d); font-size: 1.1rem; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 10px; }
 .card__p { font-size: .88rem; color: var(--text-2); line-height: 1.55; margin-bottom: 18px; }
 .card__foot { font-size: .6rem; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; margin-top: auto; padding-top: 14px; }
@@ -718,7 +790,6 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   }
   .nav.is-open .nav__links a { padding: 12px 4px; font-size: 1rem; border-bottom: 1px solid var(--line); border-radius: 0; }
   .nav__cta .btn--ghost { display: none; }
-  .hero-hud { position: relative; right: auto; bottom: auto; width: 100%; max-width: 340px; margin-top: 34px; }
   .contract, .pipe, .dna, .guardian { grid-template-columns: 1fr; }
   .pipe__sticky { position: relative; top: 0; }
   .pipe__steps { gap: 44px; }
@@ -735,7 +806,9 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 @media (max-width: 720px) {
   .hero { padding-top: 120px; }
   .hero__facts { gap: 14px 22px; }
-  .hero-hud { max-width: none; }
+  .hero__side { flex-direction: column; }
+  .hero__object { width: min(84vw, 320px); }
+  .hero-hud { max-width: none; width: 100%; }
   .caps { grid-template-columns: 1fr; gap: 14px; }
   .grid3 { grid-template-columns: 1fr; }
   .verdicts { grid-template-columns: 1fr; }

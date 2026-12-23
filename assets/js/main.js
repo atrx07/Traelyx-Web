@@ -7,6 +7,7 @@
 import { buildDrive, commentaryFor, TONES } from './drive.js';
 import { createBackground } from './scene-bg.js';
 import { createReplayScene } from './scene-replay.js';
+import { createHeroObject } from './scene-hero.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -99,11 +100,76 @@ $$('.nav__links a').forEach((a) =>
 
 /* ────────────────────────── background 3D field ────────────────────────── */
 
+/* ────────────────────────── pointer layer ──────────────────────────
+ * A single delegated pointermove drives the card spotlight and the magnetic
+ * CTAs. Throttled to one rAF per move; skipped under reduced motion. */
+
+(function pointerLayer() {
+  if (reduced) return;
+
+  // -- card spotlight: expose cursor position as CSS custom properties
+  const SPOT_SEL = '.card, .repo, .guardian__card, .contract__panel, .stack, .status';
+  let spotRaf = 0, spotEvent = null;
+  function applySpot() {
+    spotRaf = 0;
+    if (!spotEvent) return;
+    const el = spotEvent.target.closest?.(SPOT_SEL);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${spotEvent.clientX - r.left}px`);
+    el.style.setProperty('--my', `${spotEvent.clientY - r.top}px`);
+  }
+  window.addEventListener('pointermove', (e) => {
+    spotEvent = e;
+    if (!spotRaf) spotRaf = requestAnimationFrame(applySpot);
+  }, { passive: true });
+
+  // -- magnetic buttons: pull toward the cursor within a small radius
+  const MAG_SEL = '.btn--primary, .btn--ghost, .iconbtn';
+  const mags = [];
+  $$(MAG_SEL).forEach((el) => {
+    mags.push({ el, tx: 0, ty: 0, cx: 0, cy: 0 });
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const m = mags.find((x) => x.el === el);
+      if (m) { m.tx = dx * 0.18; m.ty = dy * 0.22; }
+    });
+    el.addEventListener('pointerleave', () => {
+      const m = mags.find((x) => x.el === el);
+      if (m) { m.tx = 0; m.ty = 0; }
+    });
+  });
+
+  function magTick() {
+    requestAnimationFrame(magTick);
+    for (const m of mags) {
+      m.cx += (m.tx - m.cx) * 0.18;
+      m.cy += (m.ty - m.cy) * 0.18;
+      if (Math.abs(m.tx - m.cx) < 0.05 && Math.abs(m.ty - m.cy) < 0.05) continue;
+      m.el.style.transform = `translate(${m.cx.toFixed(2)}px, ${m.cy.toFixed(2)}px)`;
+    }
+  }
+  if (mags.length) requestAnimationFrame(magTick);
+})();
+
 let background = null;
 try {
   background = createBackground($('#gl-bg'), { reduced });
 } catch (err) {
   console.warn('background scene unavailable:', err);
+}
+
+/* ────────────────────────── hero object (drive DNA, in 3D) ────────────────────────── */
+
+let heroObject = null;
+try {
+  heroObject = createHeroObject($('#gl-hero'), { reduced });
+} catch (err) {
+  console.warn('hero object unavailable:', err);
+  const host = $('.hero__object');
+  if (host) host.style.display = 'none';
 }
 
 /* ────────────────────────── hero HUD (ambient loop) ────────────────────────── */
@@ -598,7 +664,14 @@ if (replayCanvas && 'IntersectionObserver' in window) {
   io.observe(replayCanvas);
 }
 
-/* ────────────────────────── drive DNA radar ────────────────────────── */
+/* ────────────────────────── drive DNA signature ──────────────────────────
+ * Port of the app's own signature widget
+ * (lib/features/drive_dna/presentation/drive_dna_signature.dart).
+ * Five concentric arc rings, each a dimension: same start angles, sweeps,
+ * palette, missing-evidence tick marks, endpoint dot and prior-value marker.
+ * The radar chart this replaces was a stock cliché; this is the fingerprint
+ * the product actually draws.
+ */
 
 const DNA_DIMS = [
   { key: 'smoothness', label: 'Smoothness', sub: 'jerk / transition behaviour', value: 86, delta: 12, need: 5 },
@@ -608,65 +681,104 @@ const DNA_DIMS = [
   { key: 'consistency', label: 'Consistency', sub: 'variance vs your baseline', value: 88, delta: 9, need: 12 },
 ];
 
-const radarSvg = $('#radar');
-const radarState = $('#dna-state');
-const radarTrips = $('#dna-tripslabel');
+// geometry from the Flutter painter — radians, ring 0 outermost
+const START_ANGLES = [-2.72, -2.35, -2.92, -2.5, -2.18];
+const TRACK_SWEEPS = [5.0, 4.62, 5.18, 4.82, 5.08];
+const RING_PALETTE = ['#87a5ff', '#68d3a4', '#75b7ff', '#f1b75a', '#f4f6f8'];
+
+const ringsSvg = $('#dna-rings');
+const dnaLegend = $('#dna-legend');
+const dnaState = $('#dna-state');
+const dnaTrips = $('#dna-tripslabel');
+const dnaCenterValue = $('#dna-center-value');
+const dnaCenterLabel = $('#dna-center-label');
 const dimsList = $('#dims');
 const tripSlider = $('#trip-slider');
 
-const R = 138;
-const CX = 210, CY = 210;
-const angleFor = (i) => -Math.PI / 2 + (i * Math.PI * 2) / DNA_DIMS.length;
-const ptFor = (i, v) => [CX + Math.cos(angleFor(i)) * v * R, CY + Math.sin(angleFor(i)) * v * R];
+const SR = 420;
+const SC = SR / 2;
+const OUTER = SC - 14;            // painter: min(w,h)/2 - 10
+const SPACING = Math.max(15, OUTER * 0.105);
+const STROKE = Math.max(7, OUTER * 0.052);
 
-function buildRadarSvg() {
-  if (!radarSvg) return;
-  const ns = 'http://www.w3.org/2000/svg';
-  const mk = (tag, attrs = {}) => {
-    const el = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    return el;
-  };
-
-  // rings
-  for (let ring = 1; ring <= 4; ring++) {
-    const d = DNA_DIMS.map((_, i) => ptFor(i, ring / 4)).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ') + ' Z';
-    radarSvg.appendChild(mk('path', { d, fill: 'none', stroke: 'rgba(165,175,186,.13)', 'stroke-width': ring === 4 ? 1.2 : 1 }));
-  }
-  // spokes
-  DNA_DIMS.forEach((_, i) => {
-    const [x, y] = ptFor(i, 1);
-    radarSvg.appendChild(mk('line', { x1: CX, y1: CY, x2: x, y2: y, stroke: 'rgba(165,175,186,.12)', 'stroke-width': 1 }));
-  });
-
-  // labels
-  DNA_DIMS.forEach((d, i) => {
-    const a = angleFor(i);
-    const lx = CX + Math.cos(a) * (R + 30);
-    const ly = CY + Math.sin(a) * (R + 26);
-    const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
-    const t = mk('text', { x: lx, y: ly, 'text-anchor': anchor, 'dominant-baseline': 'middle', fill: 'rgba(165,175,186,.62)', 'font-size': 10.5, 'font-family': 'JetBrains Mono, monospace', 'letter-spacing': '.06em' });
-    t.textContent = d.label.toUpperCase();
-    radarSvg.appendChild(t);
-  });
-
-  radarSvg.appendChild(mk('polygon', { id: 'radar-poly', points: '', fill: 'rgba(135,165,255,.14)', stroke: 'rgba(135,165,255,.85)', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }));
-  radarSvg.appendChild(mk('polygon', { id: 'radar-poly-ghost', points: '', fill: 'none', stroke: 'rgba(135,165,255,.22)', 'stroke-width': 1, 'stroke-dasharray': '3 5' }));
-  const dots = mk('g', { id: 'radar-dots' });
-  radarSvg.appendChild(dots);
-  DNA_DIMS.forEach((_, i) => {
-    dots.appendChild(mk('circle', { cx: CX, cy: CY, r: 3.2, fill: '#87a5ff', stroke: '#0b0e12', 'stroke-width': 1.4, 'data-dot': i }));
-  });
+// arc path for a ring: start angle -> sweep (radians, clockwise-positive in SVG)
+function arcPath(radius, start, sweep) {
+  const x0 = SC + Math.cos(start) * radius;
+  const y0 = SC + Math.sin(start) * radius;
+  const x1 = SC + Math.cos(start + sweep) * radius;
+  const y1 = SC + Math.sin(start + sweep) * radius;
+  const large = sweep > Math.PI ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 
-let dnaTrips = 48;
-let dnaShown = DNA_DIMS.map(() => 0);
+const NS = 'http://www.w3.org/2000/svg';
+function mkEl(tag, attrs = {}) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function buildSignature() {
+  if (!ringsSvg) return;
+  ringsSvg.innerHTML = '';
+
+  // faint concentric guide rings behind the tracks, for depth
+  for (let r = 0; r < DNA_DIMS.length; r++) {
+    const radius = OUTER - r * SPACING;
+    if (radius <= 58) break;
+    ringsSvg.appendChild(mkEl('circle', {
+      cx: SC, cy: SC, r: radius.toFixed(2),
+      fill: 'none', stroke: 'rgba(165,175,186,.035)', 'stroke-width': 1, "stroke-dasharray": '2 6',
+    }));
+  }
+
+  for (let i = 0; i < DNA_DIMS.length; i++) {
+    const radius = OUTER - i * SPACING;
+    if (radius <= 58) break;
+
+    // track (full sweep, dim)
+    ringsSvg.appendChild(mkEl('path', {
+      d: arcPath(radius, START_ANGLES[i], TRACK_SWEEPS[i]),
+      fill: 'none', stroke: 'rgba(71,84,103,.72)',
+      'stroke-width': STROKE.toFixed(2), 'stroke-linecap': 'round',
+    }));
+
+    // active sweep (value), animated in via stroke-dasharray
+    const active = mkEl('path', {
+      d: arcPath(radius, START_ANGLES[i], TRACK_SWEEPS[i]),
+      fill: 'none', stroke: RING_PALETTE[i],
+      'stroke-width': STROKE.toFixed(2), 'stroke-linecap': 'round',
+      'data-ring': i,
+    });
+    ringsSvg.appendChild(active);
+
+    // three short tick marks on the track when evidence is missing
+    const ticks = mkEl('g', { 'data-ticks': i, opacity: '0' });
+    for (let tick = 1; tick <= 3; tick++) {
+      const angle = START_ANGLES[i] + TRACK_SWEEPS[i] * (0.18 + tick * 0.16);
+      ticks.appendChild(mkEl('line', {
+        x1: (SC + Math.cos(angle) * (radius - STROKE)).toFixed(2),
+        y1: (SC + Math.sin(angle) * (radius - STROKE)).toFixed(2),
+        x2: (SC + Math.cos(angle) * (radius + STROKE)).toFixed(2),
+        y2: (SC + Math.sin(angle) * (radius + STROKE)).toFixed(2),
+        stroke: '#8b97a6', 'stroke-width': 2, 'stroke-linecap': 'round',
+      }));
+    }
+    ringsSvg.appendChild(ticks);
+
+    // endpoint dot + prior-value marker (drawn at the end of the arc)
+    ringsSvg.appendChild(mkEl('circle', { 'data-end-dot': i, r: (STROKE * 0.42).toFixed(2), fill: RING_PALETTE[i], opacity: '0' }));
+    ringsSvg.appendChild(mkEl('circle', { 'data-marker': i, r: (STROKE * 0.54).toFixed(2), fill: '#0b0e12', stroke: '#f4f6f8', 'stroke-width': 2, opacity: '0' }));
+  }
+}
+
+let dnaTripCount = 48;
+let dnaRaf = 0;
 
 function dnaCompute(trips) {
   return DNA_DIMS.map((d) => {
     const eligible = trips >= d.need;
     if (!eligible) return { ...d, eligible: false, shown: 0 };
-    // value settles toward its baseline as evidence accumulates
     const settle = 0.86 + 0.14 * Math.min(1, (trips - d.need + 2) / 26);
     return { ...d, eligible: true, shown: Math.round(d.value * settle) };
   });
@@ -676,53 +788,93 @@ function dnaRender(trips) {
   const vals = dnaCompute(trips);
   const avail = vals.filter((v) => v.eligible).length;
 
-  const state = trips < 5 ? 'uncalibrated' : avail < DNA_DIMS.length ? 'emerging' : 'established';
-  radarState.textContent = state;
-  radarTrips.textContent = `${trips} valid trip${trips === 1 ? '' : 's'}`;
+  const lifecycle = trips < 5 ? 'uncalibrated' : avail < DNA_DIMS.length ? 'emerging' : 'established';
+  const profile = avail === DNA_DIMS.length ? 'Complete' : avail > 0 ? 'Partial' : 'Unavailable';
 
-  const poly = $('#radar-poly');
-  const ghost = $('#radar-poly-ghost');
-  const dots = $$('#radar-dots circle');
+  if (dnaState) dnaState.textContent = lifecycle;
+  if (dnaTrips) dnaTrips.textContent = `${trips} valid trip${trips === 1 ? '' : 's'}`;
+  if (dnaCenterValue) dnaCenterValue.textContent = String(trips);
+  if (dnaCenterLabel) dnaCenterLabel.textContent = profile;
 
-  const pts = vals.map((v, i) => ptFor(i, v.eligible ? v.shown / 100 : 0));
-  // When nothing is eligible, draw a tiny centre point rather than an empty polygon
-  poly.setAttribute('points', avail ? pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ') : `${CX},${CY} ${CX},${CY} ${CX},${CY}`);
-  poly.style.opacity = avail ? 1 : 0;
+  cancelAnimationFrame(dnaRaf);
+  const t0 = performance.now();
+  const DUR = 900;
 
-  // ghost = previous baseline (dashed reference)
-  const ghostPts = vals.map((v, i) => ptFor(i, v.eligible ? (v.value - 3) / 100 : 0));
-  ghost.setAttribute('points', avail ? ghostPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ') : `${CX},${CY}`);
+  function step(now) {
+    const p = Math.min(1, (now - t0) / DUR);
+    const eased = 1 - Math.pow(1 - p, 3);
 
-  dots.forEach((d, i) => {
-    const v = vals[i];
-    const [x, y] = ptFor(i, v.eligible ? v.shown / 100 : 0);
-    d.setAttribute('cx', v.eligible ? x : CX);
-    d.setAttribute('cy', v.eligible ? y : CY);
-    d.style.opacity = v.eligible ? 1 : 0;
-  });
+    vals.forEach((v, i) => {
+      const radius = OUTER - i * SPACING;
+      if (radius <= 58) return;
+      const active = ringsSvg.querySelector(`[data-ring="${i}"]`);
+      const ticks = ringsSvg.querySelector(`[data-ticks="${i}"]`);
+      const dot = ringsSvg.querySelector(`[data-end-dot="${i}"]`);
+      const marker = ringsSvg.querySelector(`[data-marker="${i}"]`);
+
+      if (!v.eligible) {
+        active.setAttribute('opacity', '0');
+        ticks.setAttribute('opacity', '1');
+        dot.setAttribute('opacity', '0');
+        marker.setAttribute('opacity', '0');
+        return;
+      }
+      ticks.setAttribute('opacity', '0');
+      const norm = Math.min(1, v.shown / 100) * eased;
+      const sweep = TRACK_SWEEPS[i] * norm;
+      active.setAttribute('d', arcPath(radius, START_ANGLES[i], sweep));
+      active.setAttribute('opacity', '1');
+
+      if (p > 0.98) {
+        const endA = START_ANGLES[i] + TRACK_SWEEPS[i] * Math.min(1, v.shown / 100);
+        dot.setAttribute('cx', (SC + Math.cos(endA) * radius).toFixed(2));
+        dot.setAttribute('cy', (SC + Math.sin(endA) * radius).toFixed(2));
+        dot.setAttribute('opacity', '1');
+
+        const prev = Math.min(1, Math.max(0, (v.shown - v.delta) / 100));
+        const prevA = START_ANGLES[i] + TRACK_SWEEPS[i] * prev;
+        marker.setAttribute('cx', (SC + Math.cos(prevA) * radius).toFixed(2));
+        marker.setAttribute('cy', (SC + Math.sin(prevA) * radius).toFixed(2));
+        marker.setAttribute('opacity', '1');
+      } else {
+        dot.setAttribute('opacity', '0');
+        marker.setAttribute('opacity', '0');
+      }
+    });
+
+    if (p < 1) dnaRaf = requestAnimationFrame(step);
+  }
+  dnaRaf = requestAnimationFrame(step);
+
+  // legend: colour swatch per dimension, matching the rings
+  if (dnaLegend) {
+    dnaLegend.innerHTML = vals
+      .map((v, i) => `<span class="dna__legenditem"><i style="background:${RING_PALETTE[i]};opacity:${v.eligible ? 1 : 0.25}"></i>${v.label}</span>`)
+      .join('');
+  }
 
   if (!dimsList) return;
   dimsList.innerHTML = vals
-    .map((v) => {
+    .map((v, i) => {
       const sign = v.delta > 0 ? '+' : '';
       return `<li class="${v.eligible ? '' : 'is-missing'}">
         <div>
-          <div class="dims__name">${v.label}</div>
-          <div class="dims__sub">${v.eligible ? `recent delta ${sign}${v.delta} · ${trips >= v.need ? trips : 0} eligible trips` : `needs ${v.need} eligible trips`}</div>
+          <div class="dims__name"><i class="dims__dot" style="background:${RING_PALETTE[i]};opacity:${v.eligible ? 1 : 0.25}"></i>${v.label}</div>
+          <div class="dims__sub">${v.eligible ? `recent delta ${sign}${v.delta} · ${trips} eligible trips` : `needs ${v.need} eligible trips`}</div>
         </div>
         <div class="dims__val ${v.eligible ? '' : 'is-missing'}">${v.eligible ? `${v.shown}<small>/100</small>` : 'insufficient data'}</div>
-        <div class="dims__bar"><i style="width:${v.eligible ? v.shown : 0}%"></i></div>
+        <div class="dims__bar"><i style="width:${v.eligible ? v.shown : 0}%;background:${RING_PALETTE[i]}"></i></div>
       </li>`;
     })
     .join('');
 }
 
-buildRadarSvg();
-dnaRender(dnaTrips);
+buildSignature();
+dnaRender(dnaTripCount);
 
 tripSlider?.addEventListener('input', () => {
-  dnaTrips = parseInt(tripSlider.value, 10);
-  dnaRender(dnaTrips);
+  dnaTripCount = parseInt(tripSlider.value, 10);
+  dnaRender(dnaTripCount);
 });
 
 /* ────────────────────────── integrity: verdict picker ────────────────────────── */
@@ -834,6 +986,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     background?.resize();
+    heroObject?.resize();
     replay?.resize();
     lastProgress = -1;
     updateReplayUi(parseFloat(scrub?.value || '0'));

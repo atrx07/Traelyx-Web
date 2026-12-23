@@ -177,6 +177,14 @@ export function createBackground(canvas, opts = {}) {
   let scrollSmooth = 0;
   let sweep = 0.1;
   let time = 0;
+  // pointer parallax: the field leans toward the cursor (very gently)
+  let px = 0, py = 0, pxSmooth = 0, pySmooth = 0;
+  if (!reduced) {
+    window.addEventListener('pointermove', (e) => {
+      px = (e.clientX / window.innerWidth) * 2 - 1;
+      py = (e.clientY / window.innerHeight) * 2 - 1;
+    }, { passive: true });
+  }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -191,6 +199,8 @@ export function createBackground(canvas, opts = {}) {
     }
 
     scrollSmooth += (scrollTarget - scrollSmooth) * Math.min(1, dt * 2.4);
+    pxSmooth += (px - pxSmooth) * Math.min(1, dt * 2.2);
+    pySmooth += (py - pySmooth) * Math.min(1, dt * 2.2);
 
     uniforms.uTime.value = time;
     uniforms.uScroll.value = scrollSmooth;
@@ -198,10 +208,10 @@ export function createBackground(canvas, opts = {}) {
 
     // the camera drifts up and over the field with page scroll
     const s = scrollSmooth;
-    camera.position.y = 16 + s * 12;
-    camera.position.x = Math.sin(s * Math.PI * 2) * 9;
+    camera.position.y = 16 + s * 12 - pySmooth * 2.2;
+    camera.position.x = Math.sin(s * Math.PI * 2) * 9 + pxSmooth * 5.5;
     camera.position.z = 34 - s * 16;
-    camera.lookAt(0, 1.5 + s * 4, -26);
+    camera.lookAt(pxSmooth * 2.5, 1.5 + s * 4, -26);
 
     renderer.render(scene, camera);
   }

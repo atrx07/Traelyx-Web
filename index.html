@@ -101,8 +101,14 @@
     </ul>
   </div>
 
-  <!-- live sample HUD -->
-  <aside class="hero-hud" aria-label="Sample telemetry readout">
+  <!-- right column: the DNA signature in 3D + the live sample HUD -->
+  <div class="hero__side">
+    <div class="hero__object" aria-hidden="true">
+      <canvas id="gl-hero"></canvas>
+      <div class="hero__objectcap mono">drive dna · signature</div>
+    </div>
+
+    <aside class="hero-hud" aria-label="Sample telemetry readout">
     <div class="hero-hud__top">
       <span class="tick"></span><span>sample drive · synthetic fixture</span>
     </div>
@@ -112,8 +118,9 @@
       <div class="readout"><span class="readout__label">lat. g</span><span class="readout__val" id="hud-ay">—</span><span class="readout__unit">m/s²</span></div>
       <div class="readout"><span class="readout__label">conf.</span><span class="readout__val" id="hud-conf">—</span><span class="readout__unit">%</span></div>
     </div>
-    <canvas id="hud-spark" width="300" height="40" aria-hidden="true"></canvas>
-  </aside>
+      <canvas id="hud-spark" width="300" height="40" aria-hidden="true"></canvas>
+    </aside>
+  </div>
 
   <a class="hero__scroll" href="#principles" aria-label="Scroll to content"><span></span></a>
 </section>
@@ -370,9 +377,16 @@
 
     <div class="dna">
       <div class="dna__viz">
-        <svg id="radar" viewBox="-46 -6 512 432" role="img" aria-label="Drive DNA radar profile"></svg>
+        <div class="signature" id="signature" role="img" aria-label="Drive DNA signature: five concentric dimension rings">
+          <svg id="dna-rings" viewBox="0 0 420 420" aria-hidden="true"></svg>
+          <div class="signature__core">
+            <b id="dna-center-value">48</b>
+            <span id="dna-center-label">Complete</span>
+          </div>
+        </div>
+        <div class="dna__legend" id="dna-legend"></div>
         <div class="dna__state">
-          <span class="mono muted">profile state</span>
+          <span class="mono muted">lifecycle</span>
           <b id="dna-state">established</b>
           <span class="mono muted" id="dna-tripslabel">48 eligible trips</span>
         </div>

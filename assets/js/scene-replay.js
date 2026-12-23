@@ -57,19 +57,55 @@ export function createReplayScene(canvas, drive, opts = {}) {
   const pts = S.map(toVec);
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
 
+  // --- per-station telemetry baked onto the tube -----------------------------
+  // TubeGeometry parameterises uv.x by ARC LENGTH (it uses getPointAt), while
+  // the replay clock and the marker are in TIME. The samples are evenly spaced
+  // by distance, so arc fraction ≈ sample index — but sample index is NOT time
+  // fraction (speed varies). Bake normalised time (plus speed, lateral load and
+  // confidence) per vertex so the mask and the marker finally agree.
+  const minV = Math.min(...S.map((q) => q.v));
+  const maxV = Math.max(...S.map((q) => q.v));
+  const maxLat = Math.max(0.5, ...S.map((q) => Math.abs(q.ay)));
+
+  function bakeTelemetry(geo) {
+    const uv = geo.attributes.uv;
+    const n = uv.count;
+    const aTn = new Float32Array(n);
+    const aSpeed = new Float32Array(n);
+    const aLat = new Float32Array(n);
+    const aConf = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const a = uv.getX(k); // 0..1 arc fraction
+      const fi = a * (N - 1);
+      const i = Math.min(N - 2, Math.floor(fi));
+      const f = fi - i;
+      const p0 = S[i], p1 = S[i + 1];
+      const lerp = (x, y) => x + (y - x) * f;
+      aTn[k] = lerp(p0.tn, p1.tn);
+      aSpeed[k] = (lerp(p0.v, p1.v) - minV) / Math.max(1e-6, maxV - minV);
+      aLat[k] = Math.min(1, Math.abs(lerp(p0.ay, p1.ay)) / maxLat);
+      aConf[k] = lerp(p0.confidence, p1.confidence);
+    }
+    geo.setAttribute('aTn', new THREE.BufferAttribute(aTn, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(aSpeed, 1));
+    geo.setAttribute('aLat', new THREE.BufferAttribute(aLat, 1));
+    geo.setAttribute('aConf', new THREE.BufferAttribute(aConf, 1));
+    return geo;
+  }
+
   // Tube: uv.x runs 0..1 along the length → perfect progress mask
   const TUBULAR = 1100;
-  const RADIAL = 7;
-  const tubeGeo = new THREE.TubeGeometry(curve, TUBULAR, 0.105, RADIAL, true);
+  const RADIAL = 8;
+  const ROUTE_R = 0.105;
+  const tubeGeo = bakeTelemetry(new THREE.TubeGeometry(curve, TUBULAR, ROUTE_R, RADIAL, true));
   tubeGeo.computeBoundingSphere();
 
   const pathUniforms = {
     uProgress: { value: 0 },
     uTime: { value: 0 },
-    uBase: { value: new THREE.Color(0x6b7789) },
-    uDone: { value: new THREE.Color(COL.blue) },
+    uRadius: { value: ROUTE_R },
+    uBase: { value: new THREE.Color(0x5a6577) },
     uHead: { value: new THREE.Color(0xcfe0ff) },
-    uPulse: { value: 0 },
   };
 
   const pathMat = new THREE.ShaderMaterial({
@@ -77,11 +113,28 @@ export function createReplayScene(canvas, drive, opts = {}) {
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
+      attribute float aTn;
+      attribute float aSpeed;
+      attribute float aLat;
+      attribute float aConf;
+      uniform float uRadius;
       varying vec2 vUv;
       varying float vFresnel;
+      varying float vTn;
+      varying float vSpeed;
+      varying float vLat;
+      varying float vConf;
+
       void main() {
         vUv = uv;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vTn = aTn; vSpeed = aSpeed; vLat = aLat; vConf = aConf;
+
+        // lateral load widens the ribbon: the tube cross-section radius is
+        // scaled along the vertex normal (vertex = centre + R * normal)
+        float w = 0.55 + aLat * 1.15;
+        vec3 p = position + normal * (w - 1.0) * uRadius;
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vec3 n = normalize(normalMatrix * normal);
         vFresnel = pow(1.0 - abs(dot(normalize(-mv.xyz), n)), 2.0);
         gl_Position = projectionMatrix * mv;
@@ -91,31 +144,50 @@ export function createReplayScene(canvas, drive, opts = {}) {
       uniform float uProgress;
       uniform float uTime;
       uniform vec3 uBase;
-      uniform vec3 uDone;
       uniform vec3 uHead;
-      varying vec2 vUv;
+      varying float vTn;
+      varying float vSpeed;
+      varying float vLat;
+      varying float vConf;
       varying float vFresnel;
 
-      void main() {
-        float u = vUv.x;
+      // speed ramp: slow cool grey-blue -> accent blue -> green -> amber fast
+      vec3 speedRamp(float t) {
+        vec3 c0 = vec3(0.30, 0.39, 0.60);
+        vec3 c1 = vec3(0.53, 0.65, 1.00);
+        vec3 c2 = vec3(0.41, 0.83, 0.64);
+        vec3 c3 = vec3(0.95, 0.72, 0.35);
+        vec3 c = mix(c0, c1, smoothstep(0.0, 0.42, t));
+        c = mix(c, c2, smoothstep(0.42, 0.78, t));
+        c = mix(c, c3, smoothstep(0.80, 1.0, t));
+        return c;
+      }
 
-        // Ring-relative position: 0 at the replay head, growing toward 1 around
-        // the lap. "Done" is everything the head has already passed, which is
-        // exactly rel >= 1 - uProgress. Works at progress 0 and 1 with no seam.
-        float rel = fract(u - uProgress);
+      void main() {
+        // Ring-relative position in TIME space: 0 at the replay head, growing
+        // toward 1 around the lap. Matches the marker exactly.
+        float rel = fract(vTn - uProgress);
         float done = step(1.0 - uProgress, rel);
         float head = 1.0 - smoothstep(0.0, 0.012, min(rel, 1.0 - rel));
 
-        vec3 col = mix(uBase, uDone, done);
+        vec3 sc = speedRamp(vSpeed);
+
+        // low sensor confidence desaturates toward grey — the maths gets humble
+        float conf = smoothstep(0.30, 0.98, vConf);
+        vec3 grey = vec3(0.40, 0.44, 0.50);
+        sc = mix(grey, sc, conf);
+
+        vec3 col = mix(uBase, sc, done);
 
         // faint travelling shimmer on the completed part
-        float shimmer = 0.5 + 0.5 * sin((u * 46.0) - uTime * 2.2);
-        col += uDone * shimmer * 0.12 * done;
+        float shimmer = 0.5 + 0.5 * sin((vTn * 46.0) - uTime * 2.2);
+        col += sc * shimmer * 0.10 * done;
 
         col = mix(col, uHead, head * 0.95);
         col += uHead * head * 0.8;
 
-        float alpha = mix(0.85, 1.0, done);
+        float confAlpha = mix(0.35, 1.0, conf);
+        float alpha = mix(0.50, confAlpha, done);
         alpha = max(alpha, head);
         alpha *= 0.70 + 0.30 * vFresnel;
         gl_FragColor = vec4(col, alpha);
@@ -126,18 +198,27 @@ export function createReplayScene(canvas, drive, opts = {}) {
   const path = new THREE.Mesh(tubeGeo, pathMat);
   scene.add(path);
 
-  // a soft glow tube just under the main one, to fake lights on the road
-  const glowGeo = new THREE.TubeGeometry(curve, 500, 0.22, 5, true);
+  // soft additive halo under the ribbon; same time-space mask
+  const glowGeo = bakeTelemetry(new THREE.TubeGeometry(curve, 420, 0.24, 5, true));
   const glowMat = new THREE.ShaderMaterial({
-    uniforms: { uProgress: pathUniforms.uProgress, uColor: { value: new THREE.Color(COL.blue) } },
+    uniforms: {
+      uProgress: pathUniforms.uProgress,
+      uColor: { value: new THREE.Color(COL.blue) },
+    },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    vertexShader: `
+      attribute float aTn;
+      varying float vTn;
+      void main() {
+        vTn = aTn;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
     fragmentShader: `
-      uniform float uProgress; uniform vec3 uColor; varying vec2 vUv;
-      void main(){
-        float rel = fract(vUv.x - uProgress);
+      uniform float uProgress; uniform vec3 uColor; varying float vTn;
+      void main() {
+        float rel = fract(vTn - uProgress);
         float done = step(1.0 - uProgress, rel);
-        gl_FragColor = vec4(uColor, 0.03 * done);
+        gl_FragColor = vec4(uColor, 0.028 * done);
       }`,
   });
   scene.add(new THREE.Mesh(glowGeo, glowMat));
