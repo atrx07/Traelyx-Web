@@ -2,11 +2,12 @@
   "name": "traelyx-web",
   "private": true,
   "version": "0.1.0",
-  "description": "Traelyx landing page — 3D interactive marketing site for the local-first driving telemetry app",
+  "description": "Traelyx landing page \u2014 3D interactive marketing site for the local-first driving telemetry app",
   "type": "module",
   "scripts": {
     "serve": "python -m http.server 8787",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "deploy": "wrangler pages deploy . --project-name=traelyx-web --branch main --commit-dirty=true"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

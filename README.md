@@ -6,6 +6,8 @@ the open-source, local-first driving telemetry platform.
 No framework, no build step required. Three.js is vendored locally and fonts are
 self-hosted, so the page works completely offline.
 
+**Live:** https://traelyx-web.pages.dev — deployed by Cloudflare Pages from `main`.
+
 ## Run it
 
 ```bash
@@ -97,3 +99,27 @@ npm run build    # bundles assets/js/* → assets/js/app.bundle.js
 
 `build.mjs` uses esbuild's JS API (no `npx`, no shell), so it behaves the same
 from a terminal, an IDE task, or a Python subprocess.
+
+## Deploy (Cloudflare Pages)
+
+`traelyx-web.pages.dev` is a Pages project connected to this GitHub repo:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Build command | `exit 0` (no build — the site is committed ready to serve) |
+| Build output directory | `/` |
+| Root directory | *(repo root)* |
+
+Every push to `main` deploys automatically; pushes to other branches get a
+preview URL. `_headers` sets cache policy and security headers, and `404.html`
+is served for unknown paths.
+
+Manual deploy from the CLI (needs `npx wrangler login` once):
+
+```bash
+npm run deploy
+```
+
+`wrangler` skips `node_modules` and `.git` automatically. `_headers` and
+`404.html` are Cloudflare conventions, not files the page requests.
