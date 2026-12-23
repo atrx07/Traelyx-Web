@@ -1,5 +1,8 @@
 # Cloudflare Pages headers
 # https://developers.cloudflare.com/pages/configuration/headers/
+#
+# NOTE: matching rules are APPENDED, not overridden — never write two rules
+# that both match the same path or you get a duplicated Cache-Control header.
 
 /*
   X-Content-Type-Options: nosniff
@@ -7,15 +10,12 @@
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
 
-# HTML must revalidate: it points at un-hashed asset names
+# HTML revalidates every load: it points at un-hashed asset names.
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# scripts / styles / images: a week is plenty, they are small and versioned by repo
+# Assets are NOT content-hashed, so they cannot be immutable. One hour in the
+# browser, long at the edge with stale-while-revalidate: a deploy is picked up
+# within the hour, and repeat views never wait on the network.
 /assets/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
-
-# vendored three.js + fonts change almost never, but their names are not hashed,
-# so no immutable here — just a long cache that revalidates
-/assets/vendor/*
-  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
