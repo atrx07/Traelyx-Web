@@ -34,7 +34,7 @@ assets/
   js/
     drive.js                deterministic synthetic drive generator (pure, no three.js)
     scene-bg.js             background point-cloud terrain (three.js, custom GLSL)
-    scene-hero.js           the hero's Drive DNA signature in 3D (arc rings, pointer parallax)
+    scene-hero.js           the hero stage: telemetry strands + Drive DNA, full-bleed behind the copy
     scene-replay.js         the 3D replay: data-driven ribbon, beacons, orbit controls
     main.js                 controller: HUD, charts, DNA rings, toggles, pointer layer
     app.bundle.js           built artifact (npm run build) — do not edit by hand
@@ -47,7 +47,7 @@ assets/
 
 | Section | Interaction |
 |---|---|
-| Hero | the Drive DNA signature in 3D (five arc rings, pointer-parallaxed); live sample HUD on a slow lap |
+| Hero | **full-bleed 3D stage**: 11k-point telemetry strands with a travelling wave + pointer bulge, the Drive DNA arc-rings drawn as light, bloom, scroll-dolly; live HUD anchored bottom-right |
 | 01 Local-first | “network on / airplane mode” switch — the on-device column never changes |
 | 02 Pipeline | scroll-driven stepper through the six stages, sticky panel + progress rail |
 | 03 Replay | **3D route** you can drag to orbit, scrub, play at 0.5×/1×/2×, with synced speed + g-load charts and commentary. The ribbon is data-driven: colour = speed, thickness = lateral load, desaturation = low GNSS confidence |

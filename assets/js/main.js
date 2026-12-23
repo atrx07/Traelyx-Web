@@ -7,7 +7,7 @@
 import { buildDrive, commentaryFor, TONES } from './drive.js';
 import { createBackground } from './scene-bg.js';
 import { createReplayScene } from './scene-replay.js';
-import { createHeroObject } from './scene-hero.js';
+import { createHeroStage } from './scene-hero.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -120,6 +120,9 @@ function onScroll() {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   bar.style.width = `${(max > 0 ? y / max : 0) * 100}%`;
   background?.setScroll(max > 0 ? y / max : 0);
+  // the hero stage scrolls out over the hero's own height
+  const heroH = document.querySelector('.hero')?.offsetHeight || window.innerHeight;
+  heroStage?.setScroll(Math.min(1, Math.max(0, y / Math.max(1, heroH))));
   updatePipeline();
 }
 window.addEventListener('scroll', onScroll, { passive: true });
@@ -229,13 +232,14 @@ try {
 
 /* ────────────────────────── hero object (drive DNA, in 3D) ────────────────────────── */
 
-let heroObject = null;
+let heroStage = null;
 try {
-  heroObject = createHeroObject($('#gl-hero'), { reduced });
+  heroStage = createHeroStage($('#gl-hero'), { reduced });
 } catch (err) {
-  console.warn('hero object unavailable:', err);
-  const host = $('.hero__object');
+  console.warn('hero stage unavailable:', err);
+  const host = $('.hero__stage');
   if (host) host.style.display = 'none';
+  document.documentElement.classList.add('no-hero-gl');
 }
 
 /* ────────────────────────── hero HUD (ambient loop) ────────────────────────── */
@@ -756,7 +760,7 @@ if (replayCanvas) {
   }
 }
 
-window.__traelyx = { drive, replay, get background() { return background; } };
+window.__traelyx = { drive, replay, get background() { return background; }, get heroStage() { return heroStage; } };
 
 /* controls */
 btnPlay?.addEventListener('click', () => {
@@ -1160,7 +1164,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     background?.resize();
-    heroObject?.resize();
+    heroStage?.resize();
     replay?.resize();
     lastProgress = -1;
     updateReplayUi(parseFloat(scrub?.value || '0'));

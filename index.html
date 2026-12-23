@@ -106,6 +106,12 @@
 
 <!-- ═════════════════════════════ HERO ═════════════════════════════ -->
 <section class="hero" id="top" data-scene="hero">
+  <!-- full-bleed 3D stage: telemetry strands + Drive DNA, sits behind the copy -->
+  <div class="hero__stage" aria-hidden="true">
+    <canvas id="gl-hero"></canvas>
+    <div class="hero__stageveil"></div>
+  </div>
+
   <div class="hero__inner">
     <p class="kicker reveal"><i class="dot"></i> Open source · local-first · Android</p>
 
@@ -139,14 +145,8 @@
     </ul>
   </div>
 
-  <!-- right column: the DNA signature in 3D + the live sample HUD -->
-  <div class="hero__side">
-    <div class="hero__object" aria-hidden="true">
-      <canvas id="gl-hero"></canvas>
-      <div class="hero__objectcap mono">drive dna · signature</div>
-    </div>
-
-    <aside class="hero-hud" aria-label="Sample telemetry readout">
+  <!-- live sample HUD, anchored bottom-right over the stage -->
+  <aside class="hero-hud" aria-label="Sample telemetry readout">
     <div class="hero-hud__top">
       <span class="tick"></span><span>sample drive · synthetic fixture</span>
     </div>
@@ -156,9 +156,8 @@
       <div class="readout"><span class="readout__label">lat. g</span><span class="readout__val" id="hud-ay">—</span><span class="readout__unit">m/s²</span></div>
       <div class="readout"><span class="readout__label">conf.</span><span class="readout__val" id="hud-conf">—</span><span class="readout__unit">%</span></div>
     </div>
-      <canvas id="hud-spark" width="300" height="40" aria-hidden="true"></canvas>
-    </aside>
-  </div>
+    <canvas id="hud-spark" width="300" height="40" aria-hidden="true"></canvas>
+  </aside>
 
   <a class="hero__scroll" href="#principles" aria-label="Scroll to content"><span></span></a>
 </section>
