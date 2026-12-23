@@ -20,10 +20,12 @@ when the page is opened from disk (ES modules are blocked by CORS on `file://`).
 ## Structure
 
 ```
-index.html                  all markup + sections
+index.html                  all markup + sections, OG/Twitter metadata, JSON-LD
 build.mjs                   esbuild bundle for the file:// fallback
+THIRD_PARTY_NOTICES.md      three.js MIT + font OFL notices
 package.json                scripts + esbuild devDependency
 assets/
+  og-image.jpg              1200x630 social card (captured from the live hero)
   css/
     fonts.css               self-hosted font-faces (OFL)
     base.css                design tokens, layout, components, responsive
@@ -52,8 +54,25 @@ assets/
 | 06 Guardian | toggle pairing → permissions revoke, an audit journal entry is added |
 | 07 Source | repo card, stack chips, honest release status |
 
-Pointer layer: magnetic CTAs, a cursor spotlight on cards, hero 3D parallax on the
-background field — all delegated, rAF-throttled and skipped under reduced motion.
+Pointer layer: magnetic CTAs, a cursor spotlight on cards, a 3D tilt on cards,
+hero 3D parallax on the background field — all delegated, rAF-throttled and
+skipped under reduced motion.
+
+The background field is section-aware: its hue and relief amplitude ease to a
+per-section mood (calm/blue → energetic/amber → cold/sky) as you scroll.
+
+Replay extras: the camera idles into a slow orbit after 3.8 s without input
+(playback or a drag stops it), and every event beacon is clickable — a fat
+invisible hit sphere makes a ~4 px octahedron easy to hit; clicking seeks the
+replay to that event.
+
+A fixed section rail (dot column, labels on hover) and nav scroll-spy track the
+active section. Headlines reveal with a clip wipe, cards with a rise, copy with
+a fade; children of `[data-stagger]` groups cascade at 70 ms intervals.
+
+Progressive enhancement: the `4 jobs` stat ships with its true value in markup
+and is only zeroed when JS will animate it, so crawlers and blocked-script
+visitors never see a bogus 0. Type floor: no text under 11.5 px.
 
 Accessibility: skip link, focus-visible rings, `aria-pressed` on segmented controls,
 `role="switch"` on toggles, `prefers-reduced-motion` honoured (behaviour is explicit,

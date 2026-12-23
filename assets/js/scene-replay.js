@@ -260,10 +260,16 @@ export function createReplayScene(canvas, drive, opts = {}) {
   /* ---------- event beacons ---------- */
 
   const beaconGeo = new THREE.OctahedronGeometry(0.19, 0);
+  // invisible fat sphere around each beacon: the visible octahedron is only a
+  // few pixels on screen, so clicking it was a game of pin-the-tail. The hit
+  // proxy makes a hover/click reliable without changing what is drawn.
+  const hitGeo = new THREE.SphereGeometry(0.95, 8, 6);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const stemGeo = new THREE.BufferGeometry();
   const stemPositions = [];
   const beaconGroup = new THREE.Group();
-  const beacons = [];
+  const beacons = [];      // visible meshes (breathing, hover tint)
+  const hitTargets = [];   // invisible proxies used for raycasting
 
   for (const ev of drive.events) {
     const s = S[ev.i];
@@ -276,6 +282,13 @@ export function createReplayScene(canvas, drive, opts = {}) {
     mesh.userData.ev = ev;
     beaconGroup.add(mesh);
     beacons.push(mesh);
+
+    const hit = new THREE.Mesh(hitGeo, hitMat);
+    hit.position.copy(mesh.position);
+    hit.userData.ev = ev;
+    hit.userData.beacon = mesh;
+    beaconGroup.add(hit);
+    hitTargets.push(hit);
 
     stemPositions.push(base.x, base.y + 0.05, base.z, base.x, base.y + 0.55, base.z);
   }
@@ -314,6 +327,26 @@ export function createReplayScene(canvas, drive, opts = {}) {
   const light = new THREE.PointLight(COL.blue, 26, 22, 2);
   scene.add(light);
 
+  /* ---------- click a beacon to seek ---------- */
+
+  const raycaster = new THREE.Raycaster();
+  raycaster.params.Line.threshold = 0.2;
+  const pointer = new THREE.Vector2();
+  let raf2 = 0;
+
+  function onCanvasClick(e) {
+    if (e.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(hitTargets, false);
+    if (!hits.length) return;
+    const ev = hits[0].object.userData.ev;
+    if (ev) opts.onSeek?.(ev.tn, ev);
+  }
+  canvas.addEventListener('click', onCanvasClick);
+
   /* ---------- post ---------- */
 
   const composer = new EffectComposer(renderer);
@@ -343,9 +376,16 @@ export function createReplayScene(canvas, drive, opts = {}) {
   canvas.style.touchAction = 'pan-y';
 
   let follow = true;
+  let lastGrab = 0;
   controls.addEventListener('start', () => {
+    lastGrab = performance.now();
     opts.onInteract?.();
   });
+  controls.addEventListener('end', () => {
+    lastGrab = performance.now();
+  });
+  // in the window the camera glides back to its home framing slowly
+  let idleOrbit = true;
 
   /* ---------- layout ---------- */
 
@@ -458,6 +498,14 @@ export function createReplayScene(canvas, drive, opts = {}) {
 
     placeMarker(shown);
 
+    // idle auto-orbit: when idle and not playing, drift the camera slowly
+    if (idleOrbit && !playing && now - lastGrab > 3800 && !reduced) {
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.35;
+    } else {
+      controls.autoRotate = false;
+    }
+
     // gentle breathing on beacons
     const t = now / 1000;
     for (let i = 0; i < beacons.length; i++) {
@@ -487,6 +535,22 @@ export function createReplayScene(canvas, drive, opts = {}) {
   const io = new IntersectionObserver((e) => { opts.onVisible?.(e[0].isIntersecting); }, { threshold: 0.02 });
   io.observe(canvas);
 
+  // pointer cursor when hovering a beacon
+  let hoverRaf = 0;
+  function onHover(e) {
+    if (hoverRaf) return;
+    hoverRaf = requestAnimationFrame(() => {
+      hoverRaf = 0;
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(hitTargets, false).length > 0;
+      canvas.style.cursor = hit ? 'pointer' : '';
+    });
+  }
+  canvas.addEventListener('pointermove', onHover, { passive: true });
+
   return {
     scene, camera, controls, marker, path,
     resize,
@@ -507,10 +571,12 @@ export function createReplayScene(canvas, drive, opts = {}) {
       cancelAnimationFrame(raf);
       io.disconnect();
       controls.dispose();
+      canvas.removeEventListener('click', onCanvasClick);
+      canvas.removeEventListener('pointermove', onHover);
       tubeGeo.dispose(); pathMat.dispose();
       glowGeo.dispose(); glowMat.dispose();
       gridGeo.dispose(); gridMat.dispose();
-      beaconGeo.dispose(); stemGeo.dispose(); stemMat.dispose();
+      beaconGeo.dispose(); stemGeo.dispose(); stemMat.dispose(); hitGeo.dispose(); hitMat.dispose();
       composer.dispose?.();
       renderer.dispose();
     },

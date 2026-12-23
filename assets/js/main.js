@@ -47,9 +47,47 @@ const fmtClock = (s) => {
 };
 const kmh = (v) => Math.round(v * 3.6);
 
-/* ────────────────────────── reveal on scroll ────────────────────────── */
+/* ────────────────────────── reveal on scroll ──────────────────────────
+ * One IntersectionObserver, four entrance variants. Variants are chosen by
+ * what the element is (headline → clip, card → rise, copy → plain), and any
+ * .reveal inside a [data-stagger] group gets a --i index so siblings cascade
+ * instead of all arriving at once.
+ */
 
 const revealEls = $$('.reveal');
+
+// 1. stagger indices inside groups
+$$('[data-stagger]').forEach((group) => {
+  let i = 0;
+  Array.from(group.children).forEach((child) => {
+    if (child.classList.contains('reveal') || child.querySelector?.('.reveal')) {
+      if (child.classList.contains('reveal')) {
+        child.style.setProperty('--i', String(i));
+        i++;
+      }
+      child.querySelectorAll?.('.reveal').forEach((el) => {
+        el.style.setProperty('--i', String(i));
+        i++;
+      });
+    }
+  });
+});
+
+// 2. pick an entrance per element type (unless one is already specified)
+function pickVariant(el) {
+  if (/reveal--/.test(el.className)) return;
+  // the hero title lines animate their own transform — leave them alone
+  if (el.matches('.hero__title .line')) return;
+  if (el.matches('.h2, .kicker')) { el.classList.add('reveal--clip'); return; }
+  if (el.matches('.card, .repo, .guardian__card, .contract__panel, .stack, .status, .dna__viz, .replay')) {
+    el.classList.add('reveal--rise');
+    return;
+  }
+  if (el.matches('.lead, .dna__note, .hero__facts, .hero__lead')) { el.classList.add('reveal--fade'); return; }
+  if (el.matches('.dna__controls, .dna__legend, .verdicts')) { el.classList.add('reveal--scale'); }
+}
+revealEls.forEach(pickVariant);
+
 if ('IntersectionObserver' in window) {
   const io = new IntersectionObserver(
     (entries) => {
@@ -122,6 +160,34 @@ $$('.nav__links a').forEach((a) =>
   window.addEventListener('pointermove', (e) => {
     spotEvent = e;
     if (!spotRaf) spotRaf = requestAnimationFrame(applySpot);
+  }, { passive: true });
+
+  // -- pointer tilt: cards lean toward the cursor (deg from card centre)
+  const TILT_SEL = '.card, .repo, .guardian__card';
+  const tiltEls = $$(TILT_SEL);
+  tiltEls.forEach((el) => el.classList.add('tilt'));
+
+  let tiltEl = null, tiltRaf = 0, tiltEv = null;
+  function applyTilt() {
+    tiltRaf = 0;
+    if (!tiltEl || !tiltEv) return;
+    const r = tiltEl.getBoundingClientRect();
+    const nx = (tiltEv.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    const ny = (tiltEv.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    // max 6deg, inverted Y so the top edge tips away from the cursor
+    tiltEl.style.setProperty('--ry', `${(nx * 6).toFixed(2)}deg`);
+    tiltEl.style.setProperty('--rx', `${(-ny * 6).toFixed(2)}deg`);
+  }
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest?.(TILT_SEL);
+    if (el !== tiltEl) {
+      if (tiltEl) { tiltEl.style.removeProperty('--rx'); tiltEl.style.removeProperty('--ry'); }
+      tiltEl = el;
+    }
+    if (!tiltEl) return;
+    tiltEv = e;
+    if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
   }, { passive: true });
 
   // -- magnetic buttons: pull toward the cursor within a small radius
@@ -276,6 +342,104 @@ try {
   });
   apply();
 })();
+
+/* ────────────────────────── count-up numbers ──────────────────────────
+ * Any [data-count] element counts from 0 to its target the first time it
+ * scrolls into view. Short, cubic-eased, skipped under reduced motion.
+ */
+
+(function counters() {
+  const els = $$('[data-count]');
+  if (!els.length) return;
+
+  function run(el) {
+    const target = parseFloat(el.dataset.count);
+    if (!isFinite(target)) return;
+    if (reduced) { el.textContent = String(target); return; }
+    const t0 = performance.now();
+    const dur = 1100;
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // The markup ships with the true value, so a page whose JS never runs (or
+  // a crawler) still reads "4 jobs". Only zero it when we know we'll animate.
+  if (!reduced) els.forEach((el) => { el.textContent = '0'; });
+
+  // reduced motion: show the final value immediately, never a 0 placeholder
+  if (reduced) {
+    els.forEach((el) => { el.textContent = String(parseFloat(el.dataset.count)); });
+    return;
+  }
+
+  if (!('IntersectionObserver' in window)) { els.forEach(run); return; }
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) { run(e.target); io.unobserve(e.target); }
+    }
+  }, { threshold: 0.6 });
+  els.forEach((el) => io.observe(el));
+})();
+
+/* ────────────────────────── scroll-spy + section rail ──────────────────────────
+ * One pass over the sections per scroll frame. Drives the nav's active link
+ * and the fixed dot rail on the right. Throttled to rAF.
+ */
+
+// mood: 0 calm/blue · 1 energetic/amber · 2 cold/sky ; amp scales field relief
+const spySections = [
+  { id: 'top', label: 'Hero', mood: 0, amp: 1.0 },
+  { id: 'principles', label: 'Local-first', mood: 2, amp: 0.7 },
+  { id: 'pipeline', label: 'Pipeline', mood: 0, amp: 1.15 },
+  { id: 'replay', label: 'Replay', mood: 1, amp: 1.35 },
+  { id: 'dna', label: 'Drive DNA', mood: 0, amp: 0.85 },
+  { id: 'integrity', label: 'Integrity', mood: 2, amp: 0.65 },
+  { id: 'guardian', label: 'Guardian', mood: 0, amp: 0.8 },
+  { id: 'source', label: 'Source', mood: 0, amp: 0.7 },
+  { id: 'closing', label: 'Close', mood: 2, amp: 0.6, sel: '.closing' },
+];
+
+const railEl = $('#section-rail');
+if (railEl) {
+  railEl.innerHTML = spySections
+    .map((s) => `<a href="#${s.id}" data-spy="${s.id}"><span>${s.label}</span></a>`)
+    .join('');
+}
+
+const navLinkFor = {};
+$$('.nav__links a').forEach((a) => {
+  const id = (a.getAttribute('href') || '').replace('#', '');
+  if (id) navLinkFor[id] = a;
+});
+
+let spyRaf = 0;
+let lastSpy = '';
+function runSpy() {
+  spyRaf = 0;
+  const anchorY = window.innerHeight * 0.38;
+  let current = 'top';
+  for (const s of spySections) {
+    const el = document.querySelector(`#${s.id}`) || document.querySelector(s.sel);
+    if (!el) continue;
+    if (el.getBoundingClientRect().top <= anchorY) current = s.id;
+  }
+  if (current === lastSpy) return;
+  lastSpy = current;
+  const sec = spySections.find((x) => x.id === current);
+  if (sec) background?.setMood?.(sec.mood, sec.amp);
+  $$('.section-rail a').forEach((a) => a.classList.toggle('is-active', a.dataset.spy === current));
+  Object.entries(navLinkFor).forEach(([id, a]) => a.classList.toggle('is-active', id === current));
+}
+
+window.addEventListener('scroll', () => {
+  if (!spyRaf) spyRaf = requestAnimationFrame(runSpy);
+}, { passive: true });
+runSpy();
 
 /* ────────────────────────── pipeline scroll sync ────────────────────────── */
 
@@ -574,6 +738,16 @@ if (replayCanvas) {
       },
       onInteract: () => replayStage.classList.add('has-interacted'),
       onVisible: () => {},
+      onSeek: (tn, ev) => {
+        // clicking a beacon jumps the replay to that event
+        replay?.pause();
+        btnPlay?.classList.remove('is-playing');
+        replay?.setProgress(tn, true);
+        if (scrub) scrub.value = String(tn);
+        lastProgress = -1;
+        updateReplayUi(tn);
+        replayStage?.classList.add('has-interacted');
+      },
     });
   } catch (err) {
     console.warn('replay scene unavailable:', err);
@@ -936,7 +1110,7 @@ tripSlider?.addEventListener('input', () => {
     <path d="${d}" fill="none" stroke="#68d3a4" stroke-width="1.5" stroke-linejoin="round"/>
     <line x1="${mx}" y1="0" x2="${mx}" y2="${h}" stroke="#f1b75a" stroke-width="1" stroke-dasharray="2 4" opacity=".7"/>
     <circle cx="${mx}" cy="${my}" r="3" fill="#f1b75a"/>
-    <text x="${Math.min(mx + 6, w - 70)}" y="${Math.max(my - 6, 12)}" fill="#f1b75a" font-size="8.5" font-family="JetBrains Mono, monospace">min ${(S[minI].confidence * 100).toFixed(0)}%</text>
+    <text x="${Math.min(mx + 6, w - 70)}" y="${Math.max(my - 6, 12)}" fill="#f1b75a" font-size="10.5" font-family="JetBrains Mono, monospace">min ${(S[minI].confidence * 100).toFixed(0)}%</text>
   `;
 })();
 

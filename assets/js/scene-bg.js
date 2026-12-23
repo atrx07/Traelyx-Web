@@ -65,6 +65,9 @@ export function createBackground(canvas, opts = {}) {
     uPixelRatio: { value: 1 },
     uColBlue: { value: new THREE.Color(0x87a5ff) },
     uColGreen: { value: new THREE.Color(0x68d3a4) },
+    // section mood: 0 = calm/blue, 1 = energetic/green-amber, 2 = cold/quiet
+    uMood: { value: 0 },
+    uAmp: { value: 1.0 },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -78,6 +81,8 @@ export function createBackground(canvas, opts = {}) {
       uniform float uSweep;
       uniform float uDepth;
       uniform float uPixelRatio;
+      uniform float uMood;
+      uniform float uAmp;
       attribute float aRnd;
       attribute float aEdge;
       varying float vGlow;
@@ -91,11 +96,11 @@ export function createBackground(canvas, opts = {}) {
         // recycle depth: the field is a conveyor belt the camera flies over
         p.z = mod(p.z + uScroll * 120.0 + uDepth * 0.5, uDepth) - uDepth * 0.5;
 
-        // relief: two crossing waves + fine ripple
+        // relief: two crossing waves + fine ripple, scaled by the section mood
         float w1 = sin(p.x * 0.085 + uTime * 0.19) * 3.2;
         float w2 = sin(p.z * 0.055 - uTime * 0.13 + 1.7) * 3.8;
         float w3 = sin((p.x + p.z) * 0.15 + uTime * 0.27) * 1.1;
-        p.y = w1 + w2 + w3 + (aRnd - 0.5) * 0.6;
+        p.y = (w1 + w2 + w3) * uAmp + (aRnd - 0.5) * 0.6;
 
         // scan plane: a narrow ridge of light that travels in depth
         float zs = (uSweep - 0.5) * uDepth;
@@ -121,6 +126,7 @@ export function createBackground(canvas, opts = {}) {
       precision highp float;
       uniform vec3 uColBlue;
       uniform vec3 uColGreen;
+      uniform float uMood;
       varying float vGlow;
       varying float vFade;
       varying float vHue;
@@ -132,7 +138,14 @@ export function createBackground(canvas, opts = {}) {
         if (d > 0.25) discard;
         float soft = smoothstep(0.25, 0.02, d);
 
-        vec3 col = mix(uColBlue, uColGreen, vHue);
+        // mood: 0 = calm blue→green, 1 = energetic (amber-tinged), 2 = cold sky
+        vec3 base = mix(uColBlue, uColGreen, vHue);
+        vec3 hot  = mix(uColBlue, vec3(0.95, 0.72, 0.36), vHue * 0.6);
+        vec3 cold = mix(vec3(0.36, 0.56, 0.95), uColGreen, vHue * 0.35);
+
+        vec3 col = base;
+        col = mix(col, hot,  smoothstep(0.15, 0.85, uMood) * (1.0 - smoothstep(1.15, 1.85, uMood)));
+        col = mix(col, cold, smoothstep(1.15, 1.85, uMood));
         float alpha = (0.20 + vGlow * 1.15) * soft * vFade * vEdge;
         col += vec3(0.50, 0.62, 1.0) * vGlow * 0.75;
 
@@ -179,6 +192,8 @@ export function createBackground(canvas, opts = {}) {
   let time = 0;
   // pointer parallax: the field leans toward the cursor (very gently)
   let px = 0, py = 0, pxSmooth = 0, pySmooth = 0;
+  let moodTarget = 0, moodSmooth = 0;
+  let ampTarget = 1, ampSmooth = 1;
   if (!reduced) {
     window.addEventListener('pointermove', (e) => {
       px = (e.clientX / window.innerWidth) * 2 - 1;
@@ -201,6 +216,10 @@ export function createBackground(canvas, opts = {}) {
     scrollSmooth += (scrollTarget - scrollSmooth) * Math.min(1, dt * 2.4);
     pxSmooth += (px - pxSmooth) * Math.min(1, dt * 2.2);
     pySmooth += (py - pySmooth) * Math.min(1, dt * 2.2);
+    moodSmooth += (moodTarget - moodSmooth) * Math.min(1, dt * 1.8);
+    ampSmooth += (ampTarget - ampSmooth) * Math.min(1, dt * 1.8);
+    uniforms.uMood.value = moodSmooth;
+    uniforms.uAmp.value = ampSmooth;
 
     uniforms.uTime.value = time;
     uniforms.uScroll.value = scrollSmooth;
@@ -227,6 +246,11 @@ export function createBackground(canvas, opts = {}) {
     resize,
     setScroll(p) {
       scrollTarget = p;
+    },
+    // section-aware personality: mood 0 calm / 1 energetic / 2 cold, amp scales relief
+    setMood(m, amp = 1) {
+      moodTarget = m;
+      ampTarget = amp;
     },
     dispose() {
       cancelAnimationFrame(raf);

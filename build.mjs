@@ -26,7 +26,8 @@ await build({
   format: 'iife',
   target: 'es2020',
   minify: true,
-  legalComments: 'none',
+  // keep @license comments: three.js is MIT and its notice must survive
+  legalComments: 'inline',
   outfile,
   alias: {
     three: './assets/vendor/three/build/three.module.js',

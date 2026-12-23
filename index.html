@@ -8,6 +8,17 @@
 <meta name="theme-color" content="#0B0E12">
 <meta property="og:title" content="Traelyx — driving telemetry that shows its work">
 <meta property="og:description" content="Open-source, local-first driving telemetry. Record. Replay. Explain. No account required.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://github.com/atrx07/Traelyx-Web">
+<meta property="og:image" content="https://raw.githubusercontent.com/atrx07/Traelyx-Web/main/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Traelyx — a 3D Drive DNA signature beside the headline “Driving telemetry that shows its work”">
+<meta property="og:site_name" content="Traelyx">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Traelyx — driving telemetry that shows its work">
+<meta name="twitter:description" content="Open-source, local-first driving telemetry. Record. Replay. Explain. No account required.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/atrx07/Traelyx-Web/main/assets/og-image.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0E12'/%3E%3Cpath d='M7 22c4-1 5-3 5-6s1-6 6-7' stroke='%2387A5FF' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='9' r='2.6' fill='%2368D3A4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./assets/css/fonts.css">
 <link rel="stylesheet" href="./assets/css/base.css">
@@ -19,8 +30,34 @@
     if (!window.__traelyxReady) document.documentElement.classList.add('no-boot');
   }, 3500);
 </script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Traelyx",
+  "alternateName": "Traelyx Web",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Android",
+  "description": "Open-source, local-first driving telemetry: record a drive, replay it, and see the evidence behind every score. No account, no cloud, no black box.",
+  "url": "https://github.com/atrx07/Traelyx",
+  "sameAs": ["https://github.com/atrx07/Traelyx", "https://github.com/atrx07/Traelyx-Web"],
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Organization", "name": "Traelyx contributors", "url": "https://github.com/atrx07" },
+  "softwareVersion": "0.1.0",
+  "releaseNotes": "Pre-release — M8 hardening. Public distribution is held."
+}
+</script>
 </head>
 <body>
+<noscript>
+  <div style="position:fixed;bottom:0;left:0;right:0;z-index:200;padding:10px 16px;background:#131820;border-top:1px solid #313b47;color:#a5afba;font:13px/1.5 system-ui,sans-serif;text-align:center">
+    All the copy on this page is readable without JavaScript. The interactive 3D replay, Drive DNA signature and charts need it —
+    <a href="https://github.com/atrx07/Traelyx" style="color:#87a5ff">read the source</a> instead.
+  </div>
+</noscript>
+
 
 <div class="bg-canvas" aria-hidden="true">
   <canvas id="gl-bg"></canvas>
@@ -419,7 +456,7 @@
       <h2 class="h2 reveal">Before it ranks,<br><span class="dim">it asks whether the data deserves to.</span></h2>
     </header>
 
-    <div class="grid3">
+    <div class="grid3" data-stagger>
       <article class="card card--wide reveal">
         <h3 class="card__h">Integrity states are cautious labels</h3>
         <p class="card__p">Inconsistent timestamps, mock-location flags, low-quality or corrupted segments
@@ -516,7 +553,7 @@
         the spec — every milestone has to pass its validation gates before it can be called done.</p>
     </header>
 
-    <div class="source">
+    <div class="source" data-stagger>
       <a class="repo reveal" href="https://github.com/atrx07/Traelyx" target="_blank" rel="noopener">
         <div class="repo__top">
           <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -527,7 +564,7 @@
         <div class="repo__stats">
           <div><b id="stat-lang">Dart + Kotlin</b><span>Flutter UI · native recorder</span></div>
           <div><b>Apache-2.0</b><span>licence</span></div>
-          <div><b>4 jobs</b><span>CI per change</span></div>
+          <div><b><span data-count="4">4</span> jobs</b><span>CI per change</span></div>
         </div>
       </a>
 
@@ -551,7 +588,7 @@
 </section>
 
 <!-- ═════════════════════════════ CLOSING ═════════════════════════════ -->
-<section class="closing" data-scene="closing">
+<section class="closing" id="closing" data-scene="closing">
   <div class="wrap">
     <p class="kicker reveal">the short version</p>
     <h2 class="closing__title reveal">If a number can’t be <em>explained</em>,<br>it doesn’t belong on the screen.</h2>
@@ -561,6 +598,9 @@
     </div>
   </div>
 </section>
+
+<!-- section rail: fixed dot column with active state (scroll-spy) -->
+<nav class="section-rail" id="section-rail" aria-label="Section progress"></nav>
 
 </main>
 
