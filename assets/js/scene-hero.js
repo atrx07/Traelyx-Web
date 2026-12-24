@@ -142,7 +142,7 @@ export function createHeroStage(canvas, drive, opts = {}) {
         vTn = aTn;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vec3 n = normalize(normalMatrix * normal);
-        vRim = pow(1.0 - abs(dot(normalize(-mv.xyz), n)), 1.6);
+        vRim = pow(max(0.0, 1.0 - abs(dot(normalize(-mv.xyz), n))), 1.6);
         gl_Position = projectionMatrix * mv;
       }
     `,
