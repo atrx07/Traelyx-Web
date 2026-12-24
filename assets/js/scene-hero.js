@@ -187,6 +187,75 @@ export function createHeroStage(canvas, drive, opts = {}) {
   route.add(ribbon);
   scene.add(route);
 
+  /* ── telemetry waypoints ────────────────────────────────────────────── */
+
+  const waypointGeo = new THREE.OctahedronGeometry(0.02, 0);
+  const brakeMat = new THREE.MeshBasicMaterial({ color: 0xf1b75a, wireframe: true });
+  const cornerMat = new THREE.MeshBasicMaterial({ color: 0x68d3a4, wireframe: true });
+  const accelMat = new THREE.MeshBasicMaterial({ color: 0x87a5ff, wireframe: true });
+  
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x4a5d85, transparent: true, opacity: 0.3 });
+
+  for (const ev of drive.events) {
+    const s = S[ev.i];
+    const u = ev.i / (N - 1);
+    const px = (s.x - cx) / span;
+    const py = ((s.y - cY) / span) * ELEV - 0.06;
+    const pz = (s.z - cz) / span;
+    
+    // hovering diamond
+    const mat = ev.kind === 'brake' ? brakeMat : ev.kind === 'corner' ? cornerMat : accelMat;
+    const wp = new THREE.Mesh(waypointGeo, mat);
+    wp.position.set(px, py + 0.08, pz);
+    
+    // stem line connecting to track
+    const points = [new THREE.Vector3(px, py + 0.08, pz), new THREE.Vector3(px, py, pz)];
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+    const stem = new THREE.Line(lineGeo, lineMat);
+    
+    route.add(wp);
+    route.add(stem);
+  }
+
+  /* ── lidar point cloud ──────────────────────────────────────────────── */
+
+  const PC_COUNT = 3000;
+  const pcGeo = new THREE.BufferGeometry();
+  const pcPos = new Float32Array(PC_COUNT * 3);
+  const pcCol = new Float32Array(PC_COUNT * 3);
+  const pcMat = new THREE.PointsMaterial({ 
+    size: 0.006, 
+    vertexColors: true, 
+    transparent: true, 
+    opacity: 0.75, 
+    blending: THREE.AdditiveBlending, 
+    depthWrite: false 
+  });
+
+  const tempVec = new THREE.Vector3();
+  for (let i = 0; i < PC_COUNT; i++) {
+    const u = Math.random();
+    curve.getPointAt(u, tempVec);
+    // distance from center of tube
+    const r = (Math.random() * 0.12) + 0.02; 
+    const theta = Math.random() * Math.PI * 2;
+    
+    pcPos[i * 3] = tempVec.x + Math.cos(theta) * r;
+    pcPos[i * 3 + 1] = tempVec.y + (Math.random() - 0.5) * 0.08;
+    pcPos[i * 3 + 2] = tempVec.z + Math.sin(theta) * r;
+    
+    // Cyan/Blue mix
+    const mix = Math.random();
+    pcCol[i * 3] = 0.3 * mix; 
+    pcCol[i * 3 + 1] = 0.5 + 0.3 * mix; 
+    pcCol[i * 3 + 2] = 0.7 + 0.3 * mix;
+  }
+  pcGeo.setAttribute('position', new THREE.BufferAttribute(pcPos, 3));
+  pcGeo.setAttribute('color', new THREE.BufferAttribute(pcCol, 3));
+  const pc = new THREE.Points(pcGeo, pcMat);
+  route.add(pc);
+
+
   /* ── the car ────────────────────────────────────────────────────────── */
 
   const car = new THREE.Mesh(
@@ -223,6 +292,13 @@ export function createHeroStage(canvas, drive, opts = {}) {
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.62;
   scene.add(floor);
+
+  const grid = new THREE.GridHelper(3.6, 24, 0x1d2a45, 0x0f172a);
+  grid.position.y = -0.62;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.6;
+  scene.add(grid);
+
 
   /* ── post ───────────────────────────────────────────────────────────── */
 
@@ -325,8 +401,16 @@ export function createHeroStage(canvas, drive, opts = {}) {
     ribbonUniforms.uGain.value = 0.25 + 0.75 * intro;
 
     // the car rides the route at the pulse position
+    
     curve.getPointAt(pulse, tmp);
+    // align the car with the curve tangent
+    const tangent = curve.getTangentAt(pulse);
     car.position.copy(tmp).applyMatrix4(route.matrixWorld);
+    
+    // LookAt needs a target in world space
+    const target = tmp.clone().add(tangent).applyMatrix4(route.matrixWorld);
+    car.lookAt(target);
+
     carHalo.position.copy(car.position);
 
     // pointer nudges the camera round the loop; scroll dollies in
