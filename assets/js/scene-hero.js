@@ -255,8 +255,8 @@ export function createHeroStage(canvas, drive, opts = {}) {
       // Portrait. The canvas is the whole hero (aspect ~0.31), so work in
       // fractions of the canvas height: the copy + HUD end at ~0.70, and the
       // free band runs from there to the bottom. Centre the loop at 0.84.
-      const frac = 0.75;                    // lowered so it sits in the veil hole
-      route.scale.setScalar(halfH * 0.75);
+      const frac = 0.55;                    // center it vertically in the mobile view
+      route.scale.setScalar(halfH * 0.9);
       route.position.set(0, -halfH * (frac * 2 - 1), 0);
       route.rotation.set(0.34, 0.5, 0.06);
     } else {
