@@ -394,11 +394,14 @@ section[id], .closing { scroll-margin-top: 76px; }
 
 /* ── narrower / portrait: copy on top, HUD in flow below ── */
 @media (max-width: 1100px) {
-  .hero { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding-bottom: 120px; }
+  /* the stage gets a band of its own below the copy on portrait */
+  .hero { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding-bottom: 46vh; }
   .hero__inner { width: 100%; max-width: 640px; padding-left: 0; }
   .hero__stageveil {
+    /* The copy owns the top ~62%; below that the veil OPENS and stays open
+       to the very bottom, so the route loop is never darkened again. */
     background:
-      linear-gradient(180deg, rgba(11,14,18,.62) 0%, rgba(11,14,18,.80) 38%, rgba(11,14,18,.92) 62%, var(--ink-950) 100%);
+      linear-gradient(180deg, rgba(11,14,18,.72) 0%, rgba(11,14,18,.86) 34%, rgba(11,14,18,.92) 56%, rgba(11,14,18,.30) 68%, rgba(11,14,18,0) 78%, rgba(11,14,18,0) 94%, rgba(11,14,18,.5) 100%);
   }
   .hero-hud { position: relative; right: auto; bottom: auto; margin-top: 34px; width: 100%; max-width: 360px; }
 }

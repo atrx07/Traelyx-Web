@@ -234,7 +234,7 @@ try {
 
 let heroStage = null;
 try {
-  heroStage = createHeroStage($('#gl-hero'), { reduced });
+  heroStage = createHeroStage($('#gl-hero'), drive, { reduced });
 } catch (err) {
   console.warn('hero stage unavailable:', err);
   const host = $('.hero__stage');
