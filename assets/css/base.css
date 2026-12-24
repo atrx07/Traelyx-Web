@@ -333,7 +333,7 @@ section[id], .closing { scroll-margin-top: 76px; }
   font-size: clamp(2.4rem, 6.2vw, 5.4rem); line-height: .98; letter-spacing: -0.045em;
   margin-bottom: 24px;
 }
-.hero__title .line { display: block; overflow: hidden; }
+.hero__title .line { display: block; overflow: hidden; padding-bottom: 0.15em; margin-bottom: -0.15em; }
 .hero__title em {
   font-style: normal;
   background: linear-gradient(92deg, var(--blue) 10%, var(--sky) 45%, var(--green) 90%);
