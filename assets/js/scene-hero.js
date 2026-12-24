@@ -1,20 +1,24 @@
 /* Traelyx — hero scene.
  *
- * The fold shows THE DRIVE: the sample route from drive.js, huge, floating in
- * the dark as a glowing ribbon. It is the same lap the replay section plays —
- * same samples, same speed ramp, same confidence dip — so the hero is the
- * product, not decoration next to it.
+ * The fold is one full-bleed WebGL stage that sits BEHIND the copy.
+ * Everything in it is procedural: no textures, no model files.
  *
- * What is in the scene:
- *   1. ROUTE RIBBON — a tube through the drive's own (x, y, z) samples,
- *      elevation exaggerated so the lap undulates. Colour is speed
- *      (blue → green → amber), desaturated where GNSS confidence dips.
- *   2. THE CAR — a bright bead that laps the ribbon forever, leaving a comet
- *      tail burned into the shader behind it. It is the replay clock.
- *   3. Floor — a faint radial glow under the loop so it reads as an object in
- *      space rather than a sticker.
+ *   1. TELEMETRY STRANDS — 13k points braided into a receding tunnel of
+ *      strands. A travelling wave runs along each strand, a slow curl
+ *      keeps the bundle alive, and the pointer pushes a soft bulge through
+ *      the field. Colour is the same speed ramp the replay uses
+ *      (blue → green → amber), so the fold and the drive tell one story.
  *
- * Scroll dollies the camera in toward the loop; the pointer orbits it a little.
+ *   2. DRIVE DNA — the app's five arc rings (exact start angles, sweeps
+ *      and palette from drive_dna_signature.dart) drawn as hairline
+ *      emissive strokes around a centre badge, with a bead at each arc
+ *      head, a slow halo ring, and a soft glow behind the whole thing.
+ *
+ * A sparse stardust field adds depth, bloom makes the strokes read as
+ * light, and scroll dollies the camera forward out of the fold.
+ *
+ * If WebGL is unavailable createHeroStage throws; main.js hides the stage
+ * and the copy stays readable on the page background.
  */
 
 import * as THREE from 'three';
@@ -23,27 +27,19 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const ELEV = 5.5;      // elevation exaggeration (metres are tiny on the map)
-const ROUTE_R = 0.020; // tube radius, in normalised route units
+const START_ANGLES = [-2.72, -2.35, -2.92, -2.5, -2.18];
+const TRACK_SWEEPS = [5.0, 4.62, 5.18, 4.82, 5.08];
+const RING_COLORS = [0x87a5ff, 0x68d3a4, 0x75b7ff, 0xf1b75a, 0xf4f6f8];
+const ARC_VALUES = [0.86, 0.79, 0.84, 0.72, 0.88];
 
-/* same speed ramp the replay ribbon uses */
-const SPEED_RAMP = /* glsl */ `
-  vec3 speedRamp(float t) {
-    vec3 c0 = vec3(0.22, 0.30, 0.52);
-    vec3 c1 = vec3(0.53, 0.65, 1.00);
-    vec3 c2 = vec3(0.41, 0.83, 0.64);
-    vec3 c3 = vec3(0.95, 0.72, 0.35);
-    vec3 c = mix(c0, c1, smoothstep(0.0, 0.40, t));
-    c = mix(c, c2, smoothstep(0.40, 0.74, t));
-    c = mix(c, c3, smoothstep(0.78, 1.0, t));
-    return c;
-  }
-`;
+/* deterministic hash: the fold is identical on every load */
+function rnd(i) {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
-export function createHeroStage(canvas, drive, opts = {}) {
+export function createHeroStage(canvas, opts = {}) {
   const reduced = !!opts.reduced;
-  const S = drive.samples;
-  const N = S.length;
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -51,190 +47,374 @@ export function createHeroStage(canvas, drive, opts = {}) {
     alpha: true,
     powerPreference: 'high-performance',
   });
-  // transparent clear: the page's #0b0e12 shows through untouched. Clearing
-  // to a colour here gets sRGB-encoded twice on the output pass and lifts
-  // the whole fold by ~45 luma. No tone mapping: neon should clip, not roll.
-  renderer.setClearColor(0x000000, 0);
+  // Transparent clear: the page's own #0b0e12 shows through. Clearing to a
+  // colour here gets sRGB-encoded a second time on the output pass (11 → 60)
+  // and lifts the whole fold by ~45 luma. No tone mapping either: the neon
+  // strokes should clip at 1.0, and ACES would desaturate them.
   renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const FOV = 38;
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 200);
-  camera.position.set(0, 1.05, 3.4);
+  const FOV = 42;
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+  camera.position.set(0, 0, 14);
 
-  /* ── normalise the route into a ~1.0 box, centred ───────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     1. TELEMETRY STRANDS
+     ══════════════════════════════════════════════════════════════ */
 
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, cY = 0;
-  for (const s of S) {
-    if (s.x < minX) minX = s.x;
-    if (s.x > maxX) maxX = s.x;
-    if (s.z < minZ) minZ = s.z;
-    if (s.z > maxZ) maxZ = s.z;
-    cY += s.y;
+  const STRANDS = 6;
+  const PER = 1900;
+
+  const strandR = [];
+  const strandPhase = [];
+  for (let s = 0; s < STRANDS; s++) {
+    strandR.push(2.0 + rnd(s * 3.1) * 3.6);
+    strandPhase.push(rnd(s * 7.7 + 1) * Math.PI * 2);
   }
-  const cx = (minX + maxX) / 2;
-  const cz = (minZ + maxZ) / 2;
-  cY /= N;
-  const span = Math.max(maxX - minX, maxZ - minZ) || 1;
 
-  const pts = S.map((s) => new THREE.Vector3(
-    (s.x - cx) / span,
-    ((s.y - cY) / span) * ELEV - 0.06,
-    (s.z - cz) / span
-  ));
+  const N = STRANDS * PER;
+  const pos = new Float32Array(N * 3);
+  const aT = new Float32Array(N);
+  const aR = new Float32Array(N);
+  const aSpeed = new Float32Array(N);
+  const aStrand = new Float32Array(N);
 
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
+  let k = 0;
+  for (let s = 0; s < STRANDS; s++) {
+    const R = strandR[s];
+    const ph = strandPhase[s];
+    for (let i = 0; i < PER; i++) {
+      const t = i / (PER - 1);
+      // helix around the z axis, radius breathing, sweeping through depth
+      const ang = ph + t * Math.PI * 2.0 * 2.4;
+      const rr = R * (0.5 + 0.5 * Math.sin(t * Math.PI * 2.0 + ph));
+      const x = Math.cos(ang) * rr;
+      const y = Math.sin(ang) * rr * (0.7 + 0.3 * Math.cos(t * 3.1 + s));
+      const z = -30 + t * 30; // recedes from just in front of the camera
 
-  /* ── tube geometry, with telemetry baked per vertex ─────────────────── */
+      pos[k * 3] = x;
+      pos[k * 3 + 1] = y;
+      pos[k * 3 + 2] = z;
 
-  const TUBULAR = 1600;
-  const RADIAL = 8;
-  const tubeGeo = new THREE.TubeGeometry(curve, TUBULAR, ROUTE_R, RADIAL, true);
-
-  // uv.x is arc-length fraction; the samples are evenly spaced by distance, so
-  // uv.x * (N-1) indexes the drive. Bake speed / confidence / time fraction.
-  const minV = Math.min(...S.map((q) => q.v));
-  const maxV = Math.max(...S.map((q) => q.v));
-  const uv = tubeGeo.attributes.uv;
-  const count = uv.count;
-  const aSpeed = new Float32Array(count);
-  const aConf = new Float32Array(count);
-  const aTn = new Float32Array(count);
-  for (let k = 0; k < count; k++) {
-    const fi = uv.getX(k) * (N - 1);
-    const i = Math.min(N - 2, Math.floor(fi));
-    const f = fi - i;
-    const p0 = S[i], p1 = S[i + 1];
-    const v = p0.v + (p1.v - p0.v) * f;
-    aSpeed[k] = (v - minV) / Math.max(1e-6, maxV - minV);
-    aConf[k] = p0.confidence + (p1.confidence - p0.confidence) * f;
-    aTn[k] = p0.tn + (p1.tn - p0.tn) * f;
+      aT[k] = t;
+      aR[k] = rnd(s * 1000 + i * 0.37);
+      aSpeed[k] = 0.5 + 0.5 * Math.sin(t * 9.0 + ph * 2.0);
+      aStrand[k] = s;
+      k++;
+    }
   }
-  tubeGeo.setAttribute('aSpeed', new THREE.BufferAttribute(aSpeed, 1));
-  tubeGeo.setAttribute('aConf', new THREE.BufferAttribute(aConf, 1));
-  tubeGeo.setAttribute('aTn', new THREE.BufferAttribute(aTn, 1));
 
-  const ribbonUniforms = {
-    uPulse: { value: 0 },
+  const fieldGeo = new THREE.BufferGeometry();
+  fieldGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  fieldGeo.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
+  fieldGeo.setAttribute('aR', new THREE.BufferAttribute(aR, 1));
+  fieldGeo.setAttribute('aSpeed', new THREE.BufferAttribute(aSpeed, 1));
+  fieldGeo.setAttribute('aStrand', new THREE.BufferAttribute(aStrand, 1));
+
+  const fieldUniforms = {
     uTime: { value: 0 },
-    uGain: { value: 1 },
+    uPointer: { value: new THREE.Vector2(0, 0) },   // world coords at z=0
+    uPointerStr: { value: 0 },
+    uPixelRatio: { value: 1 },
+    uIntro: { value: 0 },
     uColBlue: { value: new THREE.Color(0x87a5ff) },
     uColGreen: { value: new THREE.Color(0x68d3a4) },
     uColAmber: { value: new THREE.Color(0xf1b75a) },
   };
 
-  const ribbonMat = new THREE.ShaderMaterial({
-    uniforms: ribbonUniforms,
+  const fieldMat = new THREE.ShaderMaterial({
+    uniforms: fieldUniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uIntro;
+      uniform float uPixelRatio;
+      uniform vec2 uPointer;
+      uniform float uPointerStr;
+      attribute float aT;
+      attribute float aR;
       attribute float aSpeed;
-      attribute float aConf;
-      attribute float aTn;
+      attribute float aStrand;
+      varying float vGlow;
       varying float vSpeed;
-      varying float vConf;
-      varying float vTn;
-      varying float vRim;
+      varying float vFade;
+
       void main() {
-        vSpeed = aSpeed;
-        vConf = aConf;
-        vTn = aTn;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vec3 n = normalize(normalMatrix * normal);
-        vRim = pow(max(0.0, 1.0 - abs(dot(normalize(-mv.xyz), n))), 1.6);
+        vec3 p = position;
+
+        // travelling wave along the strand
+        float w = aT * 9.0 - uTime * 0.85 + aStrand * 1.7;
+        p.y += sin(w) * 0.6;
+        p.x += cos(w * 0.7 + 1.3) * 0.5;
+
+        // slow curl so the bundle never reads static
+        p.x += sin(aT * 3.0 + uTime * 0.20 + aStrand) * 0.55;
+        p.y += cos(aT * 2.4 - uTime * 0.16 + aStrand * 0.6) * 0.55;
+
+        // intro: the strands unfurl out of the vanishing point
+        float grow = smoothstep(0.0, 1.0, uIntro);
+        p.z = mix(-34.0, p.z, grow);
+        p.xy *= mix(0.12, 1.0, grow);
+
+        // pointer: a soft bulge pushed through the field
+        vec2 d = p.xy - uPointer;
+        float dist = length(d);
+        float bulge = uPointerStr * exp(-dist * dist * 0.09);
+        p.z += bulge * 4.0;
+        p.xy += d * bulge * 0.35;
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
+
+        float size = 0.62 + aR * 0.7 + bulge * 0.55;
+        gl_PointSize = max(1.0, size * uPixelRatio * (16.0 / max(1.0, -mv.z)));
+
+        // tail fade at both ends of the strand, distance fade
+        vFade = smoothstep(0.0, 0.05, aT) * (1.0 - smoothstep(0.9, 1.0, aT));
+        vFade *= 1.0 - smoothstep(16.0, 60.0, -mv.z);
+
+        vGlow = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(w * 1.3), 3.0);
+        vSpeed = aSpeed;
       }
     `,
     fragmentShader: /* glsl */ `
       precision highp float;
-      uniform float uPulse;
-      uniform float uTime;
-      uniform float uGain;
       uniform vec3 uColBlue;
       uniform vec3 uColGreen;
       uniform vec3 uColAmber;
+      varying float vGlow;
       varying float vSpeed;
-      varying float vConf;
-      varying float vTn;
-      varying float vRim;
-      ${SPEED_RAMP}
+      varying float vFade;
+
       void main() {
-        vec3 sc = speedRamp(vSpeed);
-        // low GNSS confidence → the ribbon goes grey, the maths gets humble
-        float conf = smoothstep(0.30, 0.95, vConf);
-        sc = mix(vec3(0.30, 0.33, 0.38), sc, conf);
+        vec2 c = gl_PointCoord - 0.5;
+        float d = dot(c, c);
+        if (d > 0.25) discard;
+        float soft = smoothstep(0.25, 0.0, d);
 
-        // the car: a comet head at uPulse with a tail burned behind it
-        float rel = fract(uPulse - vTn);
-        float tail = exp(-rel * 9.0);
-        float head = smoothstep(0.010, 0.0, rel);
+        // the replay's speed ramp: blue → green → amber
+        vec3 col = mix(uColBlue, uColGreen, smoothstep(0.2, 0.7, vSpeed));
+        col = mix(col, uColAmber, smoothstep(0.75, 1.0, vSpeed));
 
-        vec3 col = sc * (0.30 + 0.80 * vRim);
-        col += sc * tail * 1.7;
-        col += vec3(0.85, 0.92, 1.0) * head * 1.4;
+        float alpha = (0.16 + vGlow * 0.75) * soft * vFade;
+        col += vec3(0.7, 0.8, 1.0) * vGlow * 0.35;
 
-        float a = 0.55 + tail * 0.4 + head;
-        gl_FragColor = vec4(col * uGain, min(1.0, a));
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 
-  const ribbon = new THREE.Mesh(tubeGeo, ribbonMat);
-  ribbon.frustumCulled = false;
+  const field = new THREE.Points(fieldGeo, fieldMat);
+  field.frustumCulled = false;
+  scene.add(field);
 
-  const route = new THREE.Group();
-  route.add(ribbon);
-  scene.add(route);
+  /* ══════════════════════════════════════════════════════════════
+     2. DRIVE DNA — the app's five arc rings, drawn as light
+     ══════════════════════════════════════════════════════════════ */
 
-  /* ── the car ────────────────────────────────────────────────────────── */
+  const dnaRoot = new THREE.Group();
+  scene.add(dnaRoot);
 
-  const car = new THREE.Mesh(
-    new THREE.SphereGeometry(0.016, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  // soft glow behind the rings
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x5f7fd8) },
+      uStrength: { value: 0.055 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uStrength;
+      varying vec2 vUv;
+      void main() {
+        vec2 c = vUv - 0.5;
+        float d = length(c) * 2.0;
+        float g = max(exp(-d * d * 3.0) - 0.05, 0.0);
+        gl_FragColor = vec4(uColor * g * uStrength, g * uStrength);
+      }
+    `,
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), glowMat);
+  glow.position.z = -3.0;
+  dnaRoot.add(glow);
+
+  const dna = new THREE.Group();
+  dnaRoot.add(dna);
+
+  const ringMats = [];
+  const ringHeads = [];
+  const RING_R = [2.85, 2.36, 1.88, 1.41, 0.96];
+  const TUBE = 0.020; // hairline strokes
+
+  for (let i = 0; i < 5; i++) {
+    const radius = RING_R[i];
+    const sweep = TRACK_SWEEPS[i];
+    const geo = new THREE.TorusGeometry(radius, TUBE, 6, 240, sweep);
+    geo.rotateZ(START_ANGLES[i]);
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uProgress: { value: 0 },
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(RING_COLORS[i]) },
+        uValue: { value: ARC_VALUES[i] },
+        uIndex: { value: i },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uProgress;
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform float uValue;
+        uniform float uIndex;
+        varying vec2 vUv;
+
+        void main() {
+          float track = 0.05;
+
+          float reach = uValue * uProgress;
+          float lit = step(vUv.x, reach) * 0.85;
+
+          // bright head at the tip of the arc
+          float head = (1.0 - smoothstep(0.0, 0.02, abs(vUv.x - reach))) * 1.7;
+
+          // slow travelling shimmer
+          float shimmer = 0.5 + 0.5 * sin(vUv.x * 20.0 - uTime * 1.1 + uIndex * 1.4);
+          float a = track + lit + head;
+
+          vec3 col = uColor * (0.55 + lit + shimmer * 0.25 * lit) + vec3(0.9, 0.95, 1.0) * head;
+          gl_FragColor = vec4(col, min(1.0, a));
+        }
+      `,
+    });
+
+    ringMats.push(mat);
+    dna.add(new THREE.Mesh(geo, mat));
+
+    // bead at the arc head
+    const bead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 10, 8),
+      new THREE.MeshBasicMaterial({ color: RING_COLORS[i] })
+    );
+    bead.userData = { r: radius, sweep, start: START_ANGLES[i], value: ARC_VALUES[i] };
+    dna.add(bead);
+    ringHeads.push(bead);
+  }
+
+  // centre badge: dark disc + thin rim → the rings read as a fingerprint
+  const badge = new THREE.Mesh(
+    new THREE.CircleGeometry(0.78, 48),
+    new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.95 })
   );
-  scene.add(car);
+  badge.position.z = -0.02;
+  dna.add(badge);
 
-  const carHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.05, 16, 12),
+  const rim = new THREE.Mesh(
+    new THREE.RingGeometry(0.78, 0.795, 64),
+    new THREE.MeshBasicMaterial({ color: 0x465467, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+  );
+  rim.position.z = -0.01;
+  dna.add(rim);
+
+  // a faint halo ring outside the signature, slowly turning
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(3.15, 0.008, 4, 200),
     new THREE.MeshBasicMaterial({
-      color: 0x9db9ff, transparent: true, opacity: 0.28,
+      color: 0x87a5ff, transparent: true, opacity: 0.32,
       blending: THREE.AdditiveBlending, depthWrite: false,
     })
   );
-  scene.add(carHalo);
+  halo.rotation.x = 1.05;
+  dnaRoot.add(halo);
 
-  /* ── floor glow under the loop ──────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     3. STARDUST — a sparse field for depth
+     ══════════════════════════════════════════════════════════════ */
 
-  const floorMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uColor: { value: new THREE.Color(0x3d4c78) } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      uniform vec3 uColor; varying vec2 vUv;
-      void main(){
-        vec2 c = vUv - 0.5;
-        float d = length(c) * 2.0;
-        float g = max(exp(-d*d*4.0) - 0.04, 0.0);
-        gl_FragColor = vec4(uColor * g * 0.55, g * 0.55);
-      }`,
+  const DUST = 1200;
+  const dpos = new Float32Array(DUST * 3);
+  const dRnd = new Float32Array(DUST);
+  for (let i = 0; i < DUST; i++) {
+    dpos[i * 3] = (rnd(i * 1.7) - 0.5) * 46;
+    dpos[i * 3 + 1] = (rnd(i * 2.3 + 5) - 0.5) * 30;
+    dpos[i * 3 + 2] = -34 + rnd(i * 3.9 + 2) * 56;
+    dRnd[i] = rnd(i * 6.1 + 9);
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  dustGeo.setAttribute('aR', new THREE.BufferAttribute(dRnd, 1));
+
+  const dustMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: fieldUniforms.uTime, uPixelRatio: fieldUniforms.uPixelRatio },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uPixelRatio;
+      attribute float aR;
+      varying float vA;
+      void main() {
+        vec3 p = position;
+        p.y += sin(uTime * 0.12 + aR * 20.0) * 0.6;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = max(1.0, (0.8 + aR) * uPixelRatio * (12.0 / max(1.0, -mv.z)));
+        vA = (1.0 - smoothstep(20.0, 64.0, -mv.z)) * (0.3 + 0.5 * aR);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying float vA;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = dot(c, c);
+        if (d > 0.25) discard;
+        gl_FragColor = vec4(0.62, 0.72, 1.0, smoothstep(0.25, 0.0, d) * vA * 0.42);
+      }
+    `,
   });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.62;
-  scene.add(floor);
+  const dust = new THREE.Points(dustGeo, dustMat);
+  dust.frustumCulled = false;
+  scene.add(dust);
 
-  /* ── post ───────────────────────────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     Post: bloom so strokes + hot points read as light
+     ══════════════════════════════════════════════════════════════ */
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.45, 0.42);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.5, 0.52);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  /* ── layout ─────────────────────────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     Layout: where the DNA sits depends on the viewport
+     ══════════════════════════════════════════════════════════════ */
 
-  let halfW = 4, halfH = 4;
+  let halfH = 5.37; // world half-height at z = 0 (set in resize)
+  let aspect = 1;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -248,58 +428,59 @@ export function createHeroStage(canvas, drive, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
 
-    halfH = Math.tan((FOV * Math.PI) / 360) * camera.position.length();
-    halfW = halfH * camera.aspect;
+    aspect = w / h;
+    halfH = Math.tan((FOV * Math.PI) / 360) * camera.position.z;
 
-    if (camera.aspect < 0.95) {
-      // Portrait. The canvas is the whole hero (aspect ~0.31), so work in
-      // fractions of the canvas height: the copy + HUD end at ~0.70, and the
-      // free band runs from there to the bottom. Centre the loop at 0.84.
-      const frac = 0.55;                    // center it vertically in the mobile view
-      route.scale.setScalar(halfH * 0.9);
-      route.position.set(0, -halfH * (frac * 2 - 1), 0);
-      route.rotation.set(0.34, 0.5, 0.06);
+    if (aspect < 0.95) {
+      // portrait: the rings sit in the upper third, behind the headline,
+      // at a small scale — the copy stays the subject on a phone
+      dnaRoot.position.set(0, halfH * 0.52, 0);
+      dnaRoot.scale.setScalar(0.34);
     } else {
-      // landscape: the loop owns the right two-thirds and bleeds off the edge
-      route.scale.setScalar(halfW * 1.0);
-      route.position.set(halfW * 0.70, 0.18, 0);
-      route.rotation.set(0.1, 0.62, 0.05);
+      // landscape: the rings sit in the right-hand third
+      const halfW = halfH * aspect;
+      dnaRoot.position.set(halfW * 0.40, halfH * 0.08, 0);
+      dnaRoot.scale.setScalar(0.60);
     }
+
+    fieldUniforms.uPixelRatio.value = dpr;
   }
 
-  /* ── pointer ────────────────────────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     Pointer (world coords on the z = 0 plane)
+     ══════════════════════════════════════════════════════════════ */
 
-  let ndcX = 0, ndcY = 0, smX = 0, smY = 0;
+  let ndcX = 0, ndcY = 0;       // target, normalised device coords
+  let smX = 0, smY = 0;         // smoothed
   let pointerBound = false;
-  function onMove(e) {
+
+  function onPointerMove(e) {
     ndcX = (e.clientX / window.innerWidth) * 2 - 1;
     ndcY = -((e.clientY / window.innerHeight) * 2 - 1);
   }
-  function onLeave() { ndcX = 0; ndcY = 0; }
+  function onPointerLeave() { ndcX = 0; ndcY = 0; }
+
   if (!reduced) {
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerleave', onLeave, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
     pointerBound = true;
   }
 
-  /* ── visibility ─────────────────────────────────────────────────────── */
-
+  /* visibility: stop rendering when the hero is scrolled away */
   let visible = true;
   const io = new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0.01 });
   io.observe(canvas);
 
-  /* ── loop ───────────────────────────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════
+     Loop
+     ══════════════════════════════════════════════════════════════ */
 
   let raf = 0;
   let last = performance.now();
   let time = 0;
-  let pulse = 0.15;
+  let intro = 0;
   let scrollN = 0;
   let scrollTarget = 0;
-  let intro = 0;
-
-  const tmp = new THREE.Vector3();
-  const LOOK = new THREE.Vector3(0, -0.05, 0);
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -309,39 +490,49 @@ export function createHeroStage(canvas, drive, opts = {}) {
 
     if (!reduced) {
       time += dt;
-      intro = Math.min(1, intro + dt / 1.6);
-      // a lap every ~17 s
-      pulse = (pulse + dt * 0.058) % 1;
+      intro = Math.min(1, intro + dt / 2.6);
     } else {
       intro = 1;
     }
 
-    smX += (ndcX - smX) * Math.min(1, dt * 3.2);
-    smY += (ndcY - smY) * Math.min(1, dt * 3.2);
-    scrollN += (scrollTarget - scrollN) * Math.min(1, dt * 2.4);
+    smX += (ndcX - smX) * Math.min(1, dt * 3.5);
+    smY += (ndcY - smY) * Math.min(1, dt * 3.5);
+    scrollN += (scrollTarget - scrollN) * Math.min(1, dt * 2.5);
 
-    ribbonUniforms.uPulse.value = pulse;
-    ribbonUniforms.uTime.value = time;
-    ribbonUniforms.uGain.value = 0.25 + 0.75 * intro;
+    // pointer in world units on the z=0 plane
+    fieldUniforms.uPointer.value.set(smX * halfH * aspect, smY * halfH);
+    fieldUniforms.uPointerStr.value = reduced ? 0 : 1.0;
+    fieldUniforms.uTime.value = time;
+    fieldUniforms.uIntro.value = intro;
 
-    // the car rides the route at the pulse position
-    curve.getPointAt(pulse, tmp);
-    car.position.copy(tmp).applyMatrix4(route.matrixWorld);
-    carHalo.position.copy(car.position);
+    // the strand field leans with the pointer, gently
+    field.rotation.y = smX * 0.16;
+    field.rotation.x = -smY * 0.10;
 
-    // pointer nudges the camera round the loop; scroll dollies in
-    const az = Math.sin(time * 0.11) * 0.16 + smX * 0.35;
-    const camDist = 3.4 - scrollN * 1.0;
-    camera.position.set(
-      Math.sin(az) * camDist,
-      1.05 + smY * 0.45 + scrollN * 0.4,
-      Math.cos(az) * camDist
-    );
-    camera.lookAt(LOOK);
+    // the signature tilts toward the pointer and breathes
+    dna.rotation.y = smX * 0.45 + (reduced ? 0 : Math.sin(time * 0.2) * 0.16);
+    dna.rotation.x = smY * 0.3;
+    dna.rotation.z = reduced ? 0 : Math.sin(time * 0.14) * 0.05;
+    dnaRoot.position.y += (reduced ? 0 : Math.sin(time * 0.4) * 0.002);
+    halo.rotation.z = time * 0.12;
 
-    // slow turn of the whole sculpture, plus a little pointer tilt
-    route.rotation.y += (reduced ? 0 : dt * 0.045);
-    route.rotation.x = 0.1 + smY * 0.05;
+    // arc heads + growth
+    for (let i = 0; i < ringHeads.length; i++) {
+      const hd = ringHeads[i];
+      const { r, sweep, start, value } = hd.userData;
+      const a = start + sweep * value * intro;
+      hd.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+      hd.scale.setScalar(0.7 + 0.6 * intro);
+    }
+    for (let i = 0; i < ringMats.length; i++) {
+      ringMats[i].uniforms.uProgress.value = intro;
+      ringMats[i].uniforms.uTime.value = time;
+    }
+
+    // scroll dollies the camera forward and slightly up, out of the fold
+    camera.position.z = 14 + scrollN * 8;
+    camera.position.y = -scrollN * 1.4;
+    camera.lookAt(0, -scrollN * 0.6, 0);
 
     composer.render();
   }
@@ -356,11 +547,11 @@ export function createHeroStage(canvas, drive, opts = {}) {
       cancelAnimationFrame(raf);
       io.disconnect();
       if (pointerBound) {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerleave', onLeave);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerleave', onPointerLeave);
       }
-      tubeGeo.dispose(); ribbonMat.dispose();
-      floorMat.dispose();
+      fieldGeo.dispose(); fieldMat.dispose();
+      dustGeo.dispose(); dustMat.dispose();
       composer.dispose?.();
       renderer.dispose();
     },
