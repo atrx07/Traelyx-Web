@@ -88,22 +88,31 @@ function pickVariant(el) {
 }
 revealEls.forEach(pickVariant);
 
-if ('IntersectionObserver' in window) {
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add('is-in');
-          io.unobserve(e.target);
-        }
-      }
-    },
-    { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
-  );
-  revealEls.forEach((el) => io.observe(el));
-} else {
-  revealEls.forEach((el) => el.classList.add('is-in'));
+/* Reveal trigger.
+ *
+ * Not an IntersectionObserver: `.reveal--clip` starts at clip-path
+ * inset(0 0 100% 0), and a clipped element reports intersectionRatio 0
+ * forever — the observer could never fire, so the clip never lifted and
+ * every section heading stayed invisible. A rect check doesn't care about
+ * the clip, so it can't deadlock. rAF-throttled, runs on scroll, resize
+ * and once at boot.
+ */
+const revealVh = () => window.innerHeight;
+function revealCheck() {
+  const trigger = revealVh() * 0.92;
+  for (const el of revealEls) {
+    if (el.classList.contains('is-in')) continue;
+    if (el.getBoundingClientRect().top < trigger) el.classList.add('is-in');
+  }
 }
+let revealRaf = 0;
+function queueReveal() {
+  if (revealRaf) return;
+  revealRaf = requestAnimationFrame(() => { revealRaf = 0; revealCheck(); });
+}
+window.addEventListener('scroll', queueReveal, { passive: true });
+window.addEventListener('resize', queueReveal, { passive: true });
+revealCheck();
 
 // the module graph booted: cancel the inline no-js fallback in index.html
 window.__traelyxReady = true;
@@ -122,22 +131,38 @@ function onScroll() {
   background?.setScroll(max > 0 ? y / max : 0);
   // the hero stage scrolls out over the hero's own height
   const heroH = document.querySelector('.hero')?.offsetHeight || window.innerHeight;
-  heroStage?.setScroll(Math.min(1, Math.max(0, y / Math.max(1, heroH))));
+  heroScroll = Math.min(1, Math.max(0, y / Math.max(1, heroH)));
+  heroStage?.setScroll(heroScroll);
   updatePipeline();
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 
 const burger = $('#burger');
-burger?.addEventListener('click', () => {
-  const open = nav.classList.toggle('is-open');
-  burger.setAttribute('aria-expanded', String(open));
+const scrim = $('#nav-scrim');
+const navLinks = $('.nav__links');
+
+function syncNavHeight() {
+  if (!nav) return;
+  document.documentElement.style.setProperty('--nav-h', `${nav.offsetHeight}px`);
+}
+function setNavOpen(open) {
+  nav.classList.toggle('is-open', open);
+  burger?.setAttribute('aria-expanded', String(open));
+  burger?.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  scrim?.classList.toggle('is-on', open);
+  syncNavHeight();
+}
+burger?.addEventListener('click', () => setNavOpen(!nav.classList.contains('is-open')));
+scrim?.addEventListener('click', () => setNavOpen(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && nav?.classList.contains('is-open')) {
+    setNavOpen(false);
+    burger?.focus();
+  }
 });
-$$('.nav__links a').forEach((a) =>
-  a.addEventListener('click', () => {
-    nav.classList.remove('is-open');
-    burger?.setAttribute('aria-expanded', 'false');
-  })
-);
+$$('.nav__links a').forEach((a) => a.addEventListener('click', () => setNavOpen(false)));
+window.addEventListener('resize', syncNavHeight, { passive: true });
+syncNavHeight();
 
 /* ────────────────────────── background 3D field ────────────────────────── */
 
@@ -177,9 +202,10 @@ $$('.nav__links a').forEach((a) =>
     const r = tiltEl.getBoundingClientRect();
     const nx = (tiltEv.clientX - (r.left + r.width / 2)) / (r.width / 2);
     const ny = (tiltEv.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    // max 6deg, inverted Y so the top edge tips away from the cursor
-    tiltEl.style.setProperty('--ry', `${(nx * 6).toFixed(2)}deg`);
-    tiltEl.style.setProperty('--rx', `${(-ny * 6).toFixed(2)}deg`);
+    // 0.6deg max: 6deg on a 600px card was a 60px shear — it read as broken
+    // perspective rather than depth. Inverted Y so the top edge tips away.
+    tiltEl.style.setProperty('--ry', `${(nx * 0.6).toFixed(2)}deg`);
+    tiltEl.style.setProperty('--rx', `${(-ny * 0.6).toFixed(2)}deg`);
   }
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
@@ -203,7 +229,8 @@ $$('.nav__links a').forEach((a) =>
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       const m = mags.find((x) => x.el === el);
-      if (m) { m.tx = dx * 0.18; m.ty = dy * 0.22; }
+      // 0.08/0.10: 0.18/0.22 was ~10px on a 60px button — jelly, not weight
+      if (m) { m.tx = dx * 0.08; m.ty = dy * 0.10; }
     });
     el.addEventListener('pointerleave', () => {
       const m = mags.find((x) => x.el === el);
@@ -234,7 +261,11 @@ try {
 
 let heroStage = null;
 try {
-  heroStage = createHeroStage($('#gl-hero'), { reduced });
+  // pass the lap's normalised speed so the fold's colour ramp is the drive
+  const vMin = Math.min(...S.map((s) => s.v));
+  const vMax = Math.max(...S.map((s) => s.v));
+  const driveSpeed = S.map((s) => (vMax > vMin ? (s.v - vMin) / (vMax - vMin) : 0));
+  heroStage = createHeroStage($('#gl-hero'), { reduced, driveSpeed });
 } catch (err) {
   console.warn('hero stage unavailable:', err);
   const host = $('.hero__stage');
@@ -243,6 +274,9 @@ try {
 }
 
 /* ────────────────────────── hero HUD (ambient loop) ────────────────────────── */
+
+// scroll progress through the hero (0..1): drives both the stage dolly and the HUD scrub
+let heroScroll = 0;
 
 (function heroHud() {
   const speedEl = $('#hud-speed');
@@ -293,11 +327,14 @@ try {
 
   function tick(now) {
     requestAnimationFrame(tick);
+    if (document.hidden) { last = 0; return; }
     if (!last) last = now;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (reduced) return;
-    u += dt * 0.055; // one slow lap every ~18 s
+    // the HUD reads the same sample stream as the hero stage: scrolling the
+    // fold dollies the camera forward, so it scrubs the lap forward too
+    u = clamp(0.18 + heroScroll * 0.62 + dt * 0.02, 0, 1);
     if (u > 1) u -= 1;
 
     acc += dt;
@@ -410,9 +447,46 @@ const spySections = [
 
 const railEl = $('#section-rail');
 if (railEl) {
-  railEl.innerHTML = spySections
-    .map((s) => `<a href="#${s.id}" data-spy="${s.id}"><span>${s.label}</span></a>`)
-    .join('');
+  // The rail is a vertical mini-map of the demo route: the same 4.4 km loop
+  // the replay draws, rotated to run top-to-bottom, with a marker that slides
+  // along it as the page scrolls. Sections map to points on the lap.
+  const routePts = [];
+  const STEP = Math.max(1, Math.floor(S.length / 90));
+  for (let i = 0; i < S.length; i += STEP) routePts.push({ x: S[i].x, z: S[i].z });
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of routePts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const RW = 28, RH = 196;
+  const spanX = Math.max(1, maxX - minX), spanZ = Math.max(1, maxZ - minZ);
+  const sx = RW / spanX, sz = RH / spanZ;
+  const s = Math.min(sx, sz);
+  const ox = (RW - spanX * s) / 2, oz = (RH - spanZ * s) / 2;
+  const proj = (p) => [ox + (p.x - minX) * s, RH - (oz + (p.z - minZ) * s)];
+  const pathD = routePts
+    .map((p, i) => { const [x, y] = proj(p); return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`; })
+    .join(' ') + ' Z';
+
+  railEl.innerHTML = `
+    <svg class="railmap" viewBox="0 0 ${RW} ${RH}" aria-hidden="true">
+      <path class="railmap__track" d="${pathD}"/>
+      <path class="railmap__done" d="${pathD}"/>
+      <circle class="railmap__dot" id="rail-dot" cx="${ox}" cy="${RH - oz}" r="2.6"/>
+    </svg>
+    <div class="railmap__stops">
+      ${spySections.map((s) => `<a href="#${s.id}" data-spy="${s.id}"><span>${s.label}</span></a>`).join('')}
+    </div>`;
+}
+const railDot = $('#rail-dot');
+const railTrack = $('.railmap__track');
+const railDone = $('.railmap__done');
+if (railTrack && railDone) {
+  const len = railTrack.getTotalLength();
+  railDone.style.strokeDasharray = String(len);
+  railDone.style.strokeDashoffset = String(len);
 }
 
 const navLinkFor = {};
@@ -438,6 +512,19 @@ function runSpy() {
   if (sec) background?.setMood?.(sec.mood, sec.amp);
   $$('.section-rail a').forEach((a) => a.classList.toggle('is-active', a.dataset.spy === current));
   Object.entries(navLinkFor).forEach(([id, a]) => a.classList.toggle('is-active', id === current));
+
+  // slide the route mini-map marker along the lap in step with the page
+  if (railDone && railDot) {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const t = max > 0 ? clamp(window.scrollY / max, 0, 1) : 0;
+    const total = railDone.style.strokeDasharray ? parseFloat(railDone.style.strokeDasharray) : 0;
+    if (total) {
+      railDone.style.strokeDashoffset = String(total * (1 - t));
+      const p = railDone.getPointAtLength(total * t);
+      railDot.setAttribute('cx', p.x.toFixed(1));
+      railDot.setAttribute('cy', p.y.toFixed(1));
+    }
+  }
 }
 
 window.addEventListener('scroll', () => {
@@ -521,12 +608,28 @@ if (rTotal) rTotal.textContent = fmtClock(drive.duration);
 if (scrubEvents) {
   scrubEvents.innerHTML = EVENTS.map(
     (e) =>
-      `<i data-kind="${e.kind}" style="left:${(e.tn * 100).toFixed(2)}%" title="${e.title}"></i>`
+      `<i data-kind="${e.kind}" data-tn="${e.tn.toFixed(4)}" style="left:${(e.tn * 100).toFixed(2)}%" title="${e.title}"></i>`
   ).join('');
   var scrubTicks = $$('#scrub-events i');
 } else {
   var scrubTicks = [];
 }
+
+/* tapping a tick seeks there — the 3D beacons have fat hit spheres, the
+   timeline ticks were title-only and invisible on touch */
+scrubEvents?.addEventListener('click', (e) => {
+  const tick = e.target.closest('i[data-tn]');
+  if (!tick) return;
+  const tn = parseFloat(tick.dataset.tn);
+  if (!isFinite(tn)) return;
+  replay?.pause();
+  btnPlay?.classList.remove('is-playing');
+  replay?.setProgress(tn, true);
+  if (scrub) scrub.value = String(tn);
+  lastProgress = -1;
+  updateReplayUi(tn);
+  replayStage?.classList.add('has-interacted');
+});
 
 /* chart setup */
 function setupCanvas(canvas) {

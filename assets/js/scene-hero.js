@@ -60,11 +60,15 @@ export function createHeroStage(canvas, opts = {}) {
   camera.position.set(0, 0, 14);
 
   /* ══════════════════════════════════════════════════════════════
-     1. TELEMETRY STRANDS
+     1. TELEMETRY STRANDS — driven by the same sample stream the replay
+        plays, so the fold's colour ramp literally is the lap.
      ══════════════════════════════════════════════════════════════ */
 
   const STRANDS = 6;
   const PER = 1900;
+
+  // the drive's normalised speed per station (0..1), if a drive was passed in
+  const driveSpeed = opts.driveSpeed || null;
 
   const strandR = [];
   const strandPhase = [];
@@ -99,7 +103,15 @@ export function createHeroStage(canvas, opts = {}) {
 
       aT[k] = t;
       aR[k] = rnd(s * 1000 + i * 0.37);
-      aSpeed[k] = 0.5 + 0.5 * Math.sin(t * 9.0 + ph * 2.0);
+      // speed ramp: real lap speed when we have it, so the fold and the replay
+      // share one colour story; the phase offset keeps the six strands from
+      // reading as one flat band.
+      if (driveSpeed) {
+        const si = Math.min(driveSpeed.length - 1, Math.floor(t * (driveSpeed.length - 1)));
+        aSpeed[k] = Math.min(1, Math.max(0, driveSpeed[si] * (0.82 + 0.18 * Math.sin(ph + s))));
+      } else {
+        aSpeed[k] = 0.5 + 0.5 * Math.sin(t * 9.0 + ph * 2.0);
+      }
       aStrand[k] = s;
       k++;
     }
@@ -241,7 +253,11 @@ export function createHeroStage(canvas, opts = {}) {
       void main() {
         vec2 c = vUv - 0.5;
         float d = length(c) * 2.0;
-        float g = max(exp(-d * d * 3.0) - 0.05, 0.0);
+        // Falloff must reach zero INSIDE the quad: the old -0.05 floor cut
+        // the gradient at d ~ 0.98, leaving a visible rectilinear edge at the
+        // plane border. Edge-fade the quad so alpha is 0 before the border.
+        float g = exp(-d * d * 3.2);
+        g *= smoothstep(1.0, 0.72, d);
         gl_FragColor = vec4(uColor * g * uStrength, g * uStrength);
       }
     `,
@@ -415,12 +431,14 @@ export function createHeroStage(canvas, opts = {}) {
 
   let halfH = 5.37; // world half-height at z = 0 (set in resize)
   let aspect = 1;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, rect.width);
     const h = Math.max(1, rect.height);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.8);
+    // phones pay for every fragment: cap harder there
+    const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
@@ -444,6 +462,7 @@ export function createHeroStage(canvas, opts = {}) {
     }
 
     fieldUniforms.uPixelRatio.value = dpr;
+    drewOnce = false; // a resize must repaint even under reduced motion
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -471,6 +490,13 @@ export function createHeroStage(canvas, opts = {}) {
   const io = new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0.01 });
   io.observe(canvas);
 
+  // also stop on tab hide — a backgrounded tab was burning GPU on the strands
+  let pageVisible = !document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    pageVisible = !document.hidden;
+    if (pageVisible) last = performance.now();
+  });
+
   /* ══════════════════════════════════════════════════════════════
      Loop
      ══════════════════════════════════════════════════════════════ */
@@ -481,10 +507,16 @@ export function createHeroStage(canvas, opts = {}) {
   let intro = 0;
   let scrollN = 0;
   let scrollTarget = 0;
+  let drewOnce = false;
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (!visible) return;
+    if (!visible || !pageVisible) return;
+
+    // reduced motion: no animation, but still draw one settled frame so the
+    // fold isn't an empty canvas (previously the loop ran anyway at 60 fps)
+    if (reduced && drewOnce) return;
+
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
 
@@ -535,6 +567,7 @@ export function createHeroStage(canvas, opts = {}) {
     camera.lookAt(0, -scrollN * 0.6, 0);
 
     composer.render();
+    drewOnce = true;
   }
 
   resize();

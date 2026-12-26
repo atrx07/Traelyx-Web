@@ -26,8 +26,8 @@ export function createBackground(canvas, opts = {}) {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
   camera.position.set(0, 16, 34);
 
-  const COLS = 230;
-  const ROWS = 200;
+  const COLS = 160;
+  const ROWS = 140;
   const W = 130; // field width (x)
   const D = 210; // field depth (z)
 
@@ -162,7 +162,7 @@ export function createBackground(canvas, opts = {}) {
 
   let w = 0;
   let h = 0;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -184,6 +184,24 @@ export function createBackground(canvas, opts = {}) {
   );
   io.observe(canvas);
 
+  // The field is `position: fixed`, so its IntersectionObserver never goes
+  // false: it would keep rendering full-screen points behind the whole page.
+  // Pause it on tab hide and once the hero has scrolled well away — by then
+  // it's pure wallpaper and the section veil carries the copy on its own.
+  let pageVisible = !document.hidden;
+  let scrolledAway = false;
+  let heroH = 0;
+  function measureHero() {
+    const hero = document.querySelector('.hero');
+    heroH = hero ? hero.offsetHeight : window.innerHeight;
+  }
+  measureHero();
+  window.addEventListener('resize', measureHero, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    pageVisible = !document.hidden;
+    if (pageVisible) t0 = performance.now();
+  });
+
   let raf = 0;
   let t0 = performance.now();
   let scrollTarget = 0;
@@ -203,7 +221,7 @@ export function createBackground(canvas, opts = {}) {
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (!visible) return;
+    if (!visible || !pageVisible || scrolledAway) return;
     const dt = Math.min(0.05, (now - t0) / 1000);
     t0 = now;
 
@@ -246,6 +264,9 @@ export function createBackground(canvas, opts = {}) {
     resize,
     setScroll(p) {
       scrollTarget = p;
+      // past ~2 hero heights the field is pure wallpaper: stop drawing it.
+      const y = window.scrollY;
+      scrolledAway = y > heroH * 2;
     },
     // section-aware personality: mood 0 calm / 1 energetic / 2 cold, amp scales relief
     setMood(m, amp = 1) {

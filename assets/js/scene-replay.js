@@ -32,12 +32,13 @@ export function createReplayScene(canvas, drive, opts = {}) {
   // metres are ~62x larger than scene units, so raw elevation would look flat
   const ELEV = 3.2;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const dprCap = Math.min(window.devicePixelRatio || 1, 1.8);
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const dprCap = Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5);
   renderer.setPixelRatio(dprCap);
 
   const scene = new THREE.Scene();
@@ -106,6 +107,10 @@ export function createReplayScene(canvas, drive, opts = {}) {
     uRadius: { value: ROUTE_R },
     uBase: { value: new THREE.Color(0x5a6577) },
     uHead: { value: new THREE.Color(0xcfe0ff) },
+    // without bloom the ribbon reads as flat grey — lift the base and head
+    // so the speed ramp still carries the visual weight on phones
+    uGain: { value: 1.0 },
+    uAlpha: { value: 1.0 },
   };
 
   const pathMat = new THREE.ShaderMaterial({
@@ -145,6 +150,8 @@ export function createReplayScene(canvas, drive, opts = {}) {
       uniform float uTime;
       uniform vec3 uBase;
       uniform vec3 uHead;
+      uniform float uGain;
+      uniform float uAlpha;
       varying float vTn;
       varying float vSpeed;
       varying float vLat;
@@ -190,6 +197,8 @@ export function createReplayScene(canvas, drive, opts = {}) {
         float alpha = mix(0.50, confAlpha, done);
         alpha = max(alpha, head);
         alpha *= 0.70 + 0.30 * vFresnel;
+        col *= uGain;
+        alpha = min(1.0, alpha * uAlpha);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -347,13 +356,29 @@ export function createReplayScene(canvas, drive, opts = {}) {
   }
   canvas.addEventListener('click', onCanvasClick);
 
+  // double-click the stage to glide back to the hero framing (the idle orbit
+  // otherwise leaves the visitor with no way home)
+  canvas.addEventListener('dblclick', () => { overview(); });
+
   /* ---------- post ---------- */
 
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.28, 0.36);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // Bloom is the single most expensive thing in this scene and it's the one
+  // effect phones can't afford at 60 fps. On coarse pointers render straight
+  // to the canvas and let the additive materials carry the glow.
+  const useBloom = !coarse;
+  const composer = useBloom ? new EffectComposer(renderer) : null;
+  const bloom = useBloom ? new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.28, 0.36) : null;
+  if (composer) {
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  } else {
+    // no bloom: brighten the ribbon and lift its alpha so the speed ramp
+    // still reads at arm's length on a phone
+    pathUniforms.uGain.value = 1.7;
+    pathUniforms.uAlpha.value = 1.35;
+    renderer.toneMappingExposure = 1.25;
+  }
 
   /* ---------- controls ---------- */
 
@@ -393,10 +418,9 @@ export function createReplayScene(canvas, drive, opts = {}) {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5));
     renderer.setSize(w, h, false);
-    composer.setSize(w, h);
-    bloom.setSize(w, h);
+    if (composer) { composer.setSize(w, h); bloom.setSize(w, h); }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -433,6 +457,13 @@ export function createReplayScene(canvas, drive, opts = {}) {
   // A real 3.6-minute lap is too long to stand still for: 1x plays the lap in
   // ~25 s. The clock on screen still reports true drive time, not playback time.
   const PACE = duration / 25;
+
+  // stop drawing when the tab is hidden
+  let pageVisible = !document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    pageVisible = !document.hidden;
+    if (pageVisible) last = performance.now();
+  });
 
   const tmp = new THREE.Vector3();
   const tan = new THREE.Vector3();
@@ -478,6 +509,7 @@ export function createReplayScene(canvas, drive, opts = {}) {
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (!pageVisible) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
 
@@ -527,7 +559,7 @@ export function createReplayScene(canvas, drive, opts = {}) {
     }
 
     controls.update();
-    composer.render();
+    if (composer) composer.render(); else renderer.render(scene, camera);
   }
 
   raf = requestAnimationFrame(frame);

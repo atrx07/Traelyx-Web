@@ -29,7 +29,7 @@
   --line-strong: rgba(165, 175, 186, 0.24);
   --text: var(--ink-50);
   --text-2: var(--ink-300);
-  --text-3: #75818f;
+  --text-3: #7e8b9a;
 
   --r-sm: 10px;
   --r-md: 16px;
@@ -54,7 +54,16 @@ html {
   color: var(--text);
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(165, 175, 186, .22) transparent;
 }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(165, 175, 186, .18); border-radius: 99px;
+  border: 3px solid transparent; background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(165, 175, 186, .34); background-clip: content-box; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
@@ -161,28 +170,48 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 .nav__links a:hover { color: var(--text); background: rgba(165, 175, 186, 0.08); }
 .nav__links a.is-active { color: var(--text); background: rgba(135, 165, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(135, 165, 255, 0.22); }
 
-/* section rail: fixed dot column on the right, one dot per section */
+/* section rail: fixed route mini-map on the right, one stop per section */
 .section-rail {
   position: fixed; right: 10px; top: 50%; transform: translateY(-50%);
-  z-index: 90; display: flex; flex-direction: column; gap: 14px; align-items: flex-end;
+  z-index: 90; display: flex; flex-direction: column; align-items: flex-end;
   padding: 10px 2px;
+}
+.railmap { width: 28px; height: 196px; overflow: visible; display: block; }
+.railmap__track {
+  fill: none; stroke: rgba(165, 175, 186, .34); stroke-width: 1.6;
+  stroke-linejoin: round; stroke-linecap: round;
+}
+.railmap__done {
+  fill: none; stroke: var(--blue); stroke-width: 2;
+  stroke-linejoin: round; stroke-linecap: round;
+  transition: stroke-dashoffset .12s linear;
+  filter: drop-shadow(0 0 5px rgba(135, 165, 255, .75));
+}
+.railmap__dot {
+  fill: var(--text); stroke: rgba(11, 14, 18, .9); stroke-width: 1.6;
+  filter: drop-shadow(0 0 6px rgba(135, 165, 255, .95));
+}
+.railmap__stops {
+  position: absolute; right: 0; top: 10px; height: 196px; width: 28px;
+  display: grid; grid-template-rows: repeat(9, 1fr); align-items: center;
 }
 .section-rail a {
   position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 9px;
   font-family: var(--font-m); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
   color: transparent; text-decoration: none; transition: color .3s var(--ease);
   white-space: nowrap; pointer-events: auto;
+  width: 28px; height: 100%;
 }
 .section-rail a::after {
-  content: ""; width: 6px; height: 6px; border-radius: 50%;
-  background: rgba(165, 175, 186, 0.34); transition: all .35s var(--ease);
+  content: ""; width: 4px; height: 4px; border-radius: 50%;
+  background: rgba(165, 175, 186, .34); transition: all .35s var(--ease);
 }
 .section-rail a.is-active { color: var(--text-2); }
 .section-rail a.is-active::after { background: var(--blue); box-shadow: 0 0 0 4px rgba(135,165,255,.14); transform: scale(1.15); }
 .section-rail a:hover { color: var(--text); }
 .section-rail a:hover::after { background: var(--text); }
 /* labels sit out of flow to the LEFT of their dot, so the rail itself is only
-   ~8px wide and fits the gutter at 1440 without overlapping the content wrap */
+   ~26px wide and fits the gutter at 1440 without overlapping the content wrap */
 .section-rail a span {
   position: absolute; right: 100%; margin-right: 10px;
   padding: 3px 8px; border-radius: 6px;
@@ -197,13 +226,15 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 
 .nav__cta { display: flex; gap: 8px; align-items: center; }
 
-.nav__burger { display: none; width: 40px; height: 40px; position: relative; margin-left: auto; }
+.nav__scrim { display: none; }
+
+.nav__burger { display: none; width: 44px; height: 44px; position: relative; margin-left: auto; }
 .nav__burger span {
-  position: absolute; left: 10px; right: 10px; height: 1.5px; background: var(--text);
+  position: absolute; left: 12px; right: 12px; height: 1.5px; background: var(--text);
   transition: transform .3s var(--ease), opacity .2s;
 }
-.nav__burger span:first-child { top: 16px; }
-.nav__burger span:last-child { top: 23px; }
+.nav__burger span:first-child { top: 18px; }
+.nav__burger span:last-child { top: 25px; }
 .nav.is-open .nav__burger span:first-child { transform: translateY(3.5px) rotate(45deg); }
 .nav.is-open .nav__burger span:last-child { transform: translateY(-3.5px) rotate(-45deg); }
 
@@ -267,6 +298,15 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 .sec-head--split .h2 { margin-bottom: 0; }
 
 .section { position: relative; z-index: 1; padding: clamp(90px, 12vw, 170px) 0; scroll-margin-top: 0; }
+/* scrim: the background field is 3D wallpaper and was passing bright points
+   straight behind body copy, wrecking local contrast. Darken the content band
+   without flattening the visual. */
+.section::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(80% 55% at 38% 46%, rgba(11, 14, 18, .72) 0%, rgba(11, 14, 18, .34) 55%, rgba(11, 14, 18, 0) 100%);
+}
+.section > .wrap { position: relative; z-index: 1; }
 section[id], .closing { scroll-margin-top: 76px; }
 
 /* reveal-on-scroll: one shared trigger, four entrances. The browser sets
@@ -425,7 +465,7 @@ section[id], .closing { scroll-margin-top: 76px; }
 .panel__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .panel__title { font-family: var(--font-m); font-size: 0.75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
 
-.switch { display: inline-flex; align-items: center; gap: 10px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; }
 .switch__track {
   position: relative; width: 40px; height: 22px; border-radius: 99px;
   background: rgba(104, 211, 164, .28); border: 1px solid rgba(104, 211, 164, .45);
@@ -495,7 +535,8 @@ section[id], .closing { scroll-margin-top: 76px; }
 
 /* ────────────────────────────── replay ────────────────────────────── */
 
-.section--replay { padding-bottom: clamp(80px, 10vw, 140px); }
+.section--replay { padding-top: clamp(70px, 9vw, 120px); padding-bottom: clamp(80px, 10vw, 140px); }
+.section--replay .sec-head { margin-bottom: clamp(28px, 3.5vw, 48px); }
 
 .replay {
   border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden;
@@ -503,7 +544,7 @@ section[id], .closing { scroll-margin-top: 76px; }
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   box-shadow: 0 60px 140px -60px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.04) inset;
 }
-.replay__stage { position: relative; height: clamp(380px, 58vh, 640px); }
+.replay__stage { position: relative; height: clamp(320px, 46vh, 520px); }
 #gl-replay { width: 100%; height: 100%; cursor: grab; }
 #gl-replay:active { cursor: grabbing; }
 
@@ -538,7 +579,7 @@ section[id], .closing { scroll-margin-top: 76px; }
 
 .event-pop[hidden] { display: none; }
 .event-pop {
-  position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 0);
+  position: absolute; left: 50%; bottom: 88px; transform: translate(-50%, 0);
   display: flex; gap: 10px; align-items: center;
   padding: 10px 16px; border-radius: 99px;
   background: rgba(11, 14, 18, .78); border: 1px solid var(--line-strong);
@@ -552,7 +593,7 @@ section[id], .closing { scroll-margin-top: 76px; }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, 8px) } }
 
 .stage-hint {
-  position: absolute; right: clamp(14px, 2vw, 26px); bottom: 22px;
+  position: absolute; right: clamp(14px, 2vw, 26px); bottom: 84px;
   font-size: 0.72rem; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase;
   transition: opacity .5s; pointer-events: none;
 }
@@ -564,8 +605,17 @@ section[id], .closing { scroll-margin-top: 76px; }
   border-top: 1px solid var(--line);
   background: rgba(11, 14, 18, .55);
 }
+/* transport bar floats on the bottom edge of the 3D stage so the primary
+   interaction is visible the moment the section scrolls in */
+.replay__controls--overlay {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(11,14,18,.15), rgba(11,14,18,.78) 60%);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  padding: 12px clamp(12px, 2vw, 20px);
+}
 .iconbtn {
-  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
   border: 1px solid var(--line-strong); background: rgba(27,34,44,.6);
   transition: border-color .2s, background .2s, transform .2s;
 }
@@ -574,14 +624,20 @@ section[id], .closing { scroll-margin-top: 76px; }
 .iconbtn .ic-pause { display: none; }
 .iconbtn.is-playing .ic-play { display: none; }
 .iconbtn.is-playing .ic-pause { display: block; }
-.iconbtn--reset { width: 34px; height: 34px; }
+.iconbtn--reset { width: 44px; height: 44px; }
 
 .scrub { position: relative; flex: 1 1 260px; height: 40px; display: flex; align-items: center; }
 .scrub__events { position: absolute; left: 0; right: 0; top: 50%; height: 16px; transform: translateY(-50%); pointer-events: none; z-index: 2; }
 .scrub__events i {
   position: absolute; top: 50%; width: 2px; height: 10px; margin-top: -5px; border-radius: 2px; background: var(--amber); opacity: .75;
   transition: opacity .2s, height .2s;
+  /* fat invisible hit box: 2px ticks are unhittable on touch */
+  pointer-events: auto; cursor: pointer;
 }
+.scrub__events i::after {
+  content: ""; position: absolute; left: -11px; right: -11px; top: -12px; bottom: -12px;
+}
+.scrub__events i:hover { opacity: 1; height: 14px; margin-top: -7px; }
 .scrub__events i[data-kind="confidence"] { background: var(--sky); }
 .scrub__events i[data-kind="accel"] { background: var(--blue); }
 .scrub__events i[data-kind="corner"] { background: var(--green); height: 6px; margin-top: -3px; }
@@ -604,13 +660,51 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 3px; background: rgba(11,14,18,.5); }
 .segmented button {
   font-family: var(--font-m); font-size: 0.75rem; color: var(--text-3); padding: 6px 11px; border-radius: 99px;
+  min-height: 36px; min-width: 36px;
   transition: color .2s, background .2s;
+}
+/* touch targets: phones and any coarse pointer get 44px minimums.
+   (max-width) is included as a fallback — some environments report
+   pointer: fine even on a touch device. */
+@media (pointer: coarse), (max-width: 720px) {
+  .segmented button { min-height: 44px; min-width: 44px; padding: 10px 12px; }
+  .segmented { padding: 2px; }
+  .switch, .switch--sm { min-height: 44px; }
+  .switch--sm { min-width: 44px; justify-content: flex-end; }
+  .btn--sm { padding: 12px 16px; min-height: 44px; }
+  .iconbtn, .iconbtn--reset { min-width: 44px; min-height: 44px; }
 }
 .segmented button:hover { color: var(--text-2); }
 .segmented button.on { color: var(--text); background: rgba(135,165,255,.16); box-shadow: 0 0 0 1px rgba(135,165,255,.28) inset; }
 .segmented--tones button.on { color: var(--green); background: rgba(104,211,164,.13); box-shadow: 0 0 0 1px rgba(104,211,164,.3) inset; }
 
 .replay__charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
+
+/* ribbon legend: what the 3D encoding actually means */
+.replay__legend {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px;
+  padding: 11px clamp(14px, 2vw, 22px);
+  border-top: 1px solid var(--line);
+  background: rgba(11, 14, 18, .55);
+  font-family: var(--font-m); font-size: 0.72rem; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.replay__legend > .mono { color: var(--text-3); margin-right: 2px; }
+.rleg { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); }
+.rleg i { display: inline-block; flex-shrink: 0; }
+.rleg__speed {
+  width: 26px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #4d63a3, #87a5ff 42%, #68d3a4 74%, #f1b75a);
+}
+.rleg__width {
+  width: 26px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(135,165,255,.35), #87a5ff);
+  clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
+}
+.rleg__grey {
+  width: 26px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #87a5ff, #667085);
+}
 .chart { background: rgba(11, 14, 18, .55); padding: 14px clamp(14px, 2vw, 20px) 10px; }
 .chart__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.72rem; }
 .chart__head .mono { font-size: 0.72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
@@ -674,7 +768,12 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 
 .dna__controls { margin-bottom: 26px; }
 .dna__controls label { display: block; font-size: 0.72rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
-.dna__ticks { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-3); margin-top: 8px; }
+/* ticks sit at their true value position on the 0..60 scale, so the label
+   spacing no longer lies about the scale */
+.dna__ticks { position: relative; height: 1.1em; font-size: 0.72rem; color: var(--text-3); margin-top: 8px; }
+.dna__ticks span { position: absolute; transform: translateX(-50%); }
+.dna__ticks span:first-child { transform: none; }
+.dna__ticks span:last-child { transform: translateX(-100%); }
 
 .dims { display: grid; gap: 2px; }
 .dims li {
@@ -859,14 +958,35 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 @media (max-width: 1080px) {
   .nav__links { display: none; }
   .nav__burger { display: block; }
+  /* the open menu is a sheet that overlays the page instead of pushing it down */
   .nav.is-open {
     background: rgba(11,14,18,.96); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-    border-bottom-color: var(--line); flex-wrap: wrap;
+    border-bottom-color: var(--line);
   }
   .nav.is-open .nav__links {
-    display: flex; flex-direction: column; width: 100%; order: 5; padding: 10px 0 14px; gap: 2px;
+    position: fixed; left: 0; right: 0; top: var(--nav-h, 67px);
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 12px var(--pad) 26px;
+    background: rgba(11,14,18,.97);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--line);
+    max-height: calc(100svh - var(--nav-h, 67px));
+    overflow-y: auto;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,.9);
+    animation: menuIn .28s var(--ease);
   }
-  .nav.is-open .nav__links a { padding: 12px 4px; font-size: 1rem; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .nav.is-open .nav__links a {
+    padding: 15px 4px; font-size: 1.06rem;
+    border-bottom: 1px solid var(--line); border-radius: 0;
+  }
+  .nav.is-open .nav__links a:last-child { border-bottom: 0; }
+  .nav__scrim {
+    display: block; position: fixed; inset: 0; z-index: 105;
+    background: rgba(6, 8, 11, .62);
+    opacity: 0; pointer-events: none;
+    transition: opacity .28s var(--ease);
+  }
+  .nav.is-open + .nav__scrim, .nav__scrim.is-on { opacity: 1; pointer-events: auto; }
   .nav__cta .btn--ghost { display: none; }
   .contract, .pipe, .dna, .guardian { grid-template-columns: 1fr; }
   .pipe__sticky { position: relative; top: 0; }
@@ -878,11 +998,24 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   .sec-head--split { grid-template-columns: 1fr; }
   .sec-head--split .lead { justify-self: start; }
   .dna__viz { max-width: 380px; }
-  .replay__stage { height: clamp(340px, 48vh, 480px); }
+  .replay__stage { height: clamp(300px, 46vh, 460px); }
+}
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(-8px); }
 }
 
 @media (max-width: 720px) {
-  .hero { padding-top: 120px; }
+  /* tighten the hero stack so the whole HUD — labels AND values — clears the
+     fold on a 390x844 phone (was clipped at 896px against an 844px viewport) */
+  .hero { padding-top: 78px; padding-bottom: 56px; }
+  .hero .kicker { margin-bottom: 12px; }
+  .hero__title { margin-bottom: 18px; }
+  .hero__lead { margin-bottom: 18px; }
+  .hero__actions { margin-bottom: 20px; gap: 10px; }
+  .hero__facts { padding-top: 18px; gap: 10px 20px; }
+  .hero-hud { margin-top: 18px; padding: 12px 14px 10px; }
+  .hero__scroll { display: none; }
   .caps { grid-template-columns: 1fr; gap: 14px; }
   .grid3 { grid-template-columns: 1fr; }
   .verdicts { grid-template-columns: 1fr; }
@@ -895,4 +1028,24 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   .repo__stats { grid-template-columns: 1fr; gap: 10px; }
   .footer__links { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 12px 18px; }
   #chart-speed, #chart-g { height: 70px; }
+}
+
+/* short viewports (landscape laptops, small tablets): the hero stack is
+   taller than the fold once the HUD drops into flow at <=1100px, so tighten
+   it by height rather than width */
+@media (max-height: 820px) and (max-width: 1100px) {
+  .hero { padding-top: 92px; padding-bottom: 48px; }
+  .hero .kicker { margin-bottom: 12px; }
+  .hero__title { margin-bottom: 16px; }
+  .hero__lead { margin-bottom: 18px; }
+  .hero__actions { margin-bottom: 18px; }
+  .hero__facts { padding-top: 16px; }
+  .hero-hud { margin-top: 16px; }
+  .hero__scroll { display: none; }
+}
+
+@media (max-width: 420px) {
+  /* brand tag is the first thing to go when the header gets tight */
+  .brand__tag { display: none; }
+  .hero-hud { max-width: 100%; }
 }

@@ -101,6 +101,7 @@
     <span></span><span></span>
   </button>
 </header>
+<div class="nav__scrim" id="nav-scrim" aria-hidden="true"></div>
 
 <main id="main">
 
@@ -148,7 +149,7 @@
   <!-- live sample HUD, anchored bottom-right over the stage -->
   <aside class="hero-hud" aria-label="Sample telemetry readout">
     <div class="hero-hud__top">
-      <span class="tick"></span><span>sample drive · synthetic fixture</span>
+      <span class="tick"></span><span>demo drive · sample data</span>
     </div>
     <div class="hero-hud__row">
       <div class="readout"><span class="readout__label">speed</span><span class="readout__val" id="hud-speed">—</span><span class="readout__unit">km/h</span></div>
@@ -347,46 +348,53 @@
           </div>
         </div>
 
-        <div class="stage-hint mono" id="stage-hint">drag to orbit · scroll to continue</div>
+        <div class="stage-hint mono" id="stage-hint">drag to orbit · double-click to reset</div>
+
+        <div class="replay__controls replay__controls--overlay">
+          <button class="iconbtn" id="btn-play" aria-label="Play replay">
+            <svg class="ic-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5L4 2.5Z"/></svg>
+            <svg class="ic-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+          </button>
+
+          <button class="iconbtn iconbtn--reset" id="btn-reset" aria-label="Restart replay">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.8h2.8"/></svg>
+          </button>
+
+          <div class="scrub">
+            <div class="scrub__events" id="scrub-events"></div>
+            <input type="range" id="scrub" min="0" max="1" step="0.0002" value="0" aria-label="Replay position">
+          </div>
+
+          <div class="segmented" id="speed-seg" role="group" aria-label="Replay speed">
+            <button data-rate="0.5" aria-pressed="false">0.5×</button>
+            <button data-rate="1" class="on" aria-pressed="true">1×</button>
+            <button data-rate="2" aria-pressed="false">2×</button>
+          </div>
+
+          <div class="segmented segmented--tones" id="tone-seg" role="group" aria-label="Commentary tone">
+            <button data-tone="silent" aria-pressed="false">silent</button>
+            <button data-tone="dry" class="on" aria-pressed="true">dry</button>
+            <button data-tone="wry" aria-pressed="false">wry</button>
+          </div>
+        </div>
       </div>
 
-      <div class="replay__controls">
-        <button class="iconbtn" id="btn-play" aria-label="Play replay">
-          <svg class="ic-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5L4 2.5Z"/></svg>
-          <svg class="ic-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
-        </button>
-
-        <button class="iconbtn iconbtn--reset" id="btn-reset" aria-label="Restart replay">
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.8h2.8"/></svg>
-        </button>
-
-        <div class="scrub">
-          <div class="scrub__events" id="scrub-events" aria-hidden="true"></div>
-          <input type="range" id="scrub" min="0" max="1" step="0.0002" value="0" aria-label="Replay position">
-        </div>
-
-        <div class="segmented" id="speed-seg" role="group" aria-label="Replay speed">
-          <button data-rate="0.5" aria-pressed="false">0.5×</button>
-          <button data-rate="1" class="on" aria-pressed="true">1×</button>
-          <button data-rate="2" aria-pressed="false">2×</button>
-        </div>
-
-        <div class="segmented segmented--tones" id="tone-seg" role="group" aria-label="Commentary tone">
-          <button data-tone="silent" aria-pressed="false">silent</button>
-          <button data-tone="dry" class="on" aria-pressed="true">dry</button>
-          <button data-tone="wry" aria-pressed="false">wry</button>
-        </div>
+      <div class="replay__legend">
+        <span class="mono">ribbon encodes</span>
+        <span class="rleg"><i class="rleg__speed"></i>speed</span>
+        <span class="rleg"><i class="rleg__width"></i>lateral load</span>
+        <span class="rleg"><i class="rleg__grey"></i>low confidence</span>
       </div>
 
       <div class="replay__charts">
         <div class="chart">
           <div class="chart__head"><span class="mono">speed · km/h</span><span class="mono muted" id="chart-speed-note">peak 90</span></div>
-          <canvas id="chart-speed"></canvas>
+          <canvas id="chart-speed" role="img" aria-label="Speed trace over the lap"></canvas>
         </div>
         <div class="chart">
           <div class="chart__head"><span class="mono">g-load · m/s²</span>
             <span class="legend mono"><i class="lg lg--ax"></i>long <i class="lg lg--ay"></i>lat</span></div>
-          <canvas id="chart-g"></canvas>
+          <canvas id="chart-g" role="img" aria-label="Longitudinal and lateral g-load over the lap"></canvas>
         </div>
       </div>
 
@@ -433,7 +441,13 @@
         <div class="dna__controls reveal">
           <label for="trip-slider" class="mono muted">valid trips in cohort</label>
           <input type="range" id="trip-slider" min="0" max="60" step="1" value="48" aria-label="Number of valid trips">
-          <div class="dna__ticks mono"><span>0</span><span>5</span><span>12</span><span>48</span><span>60</span></div>
+          <div class="dna__ticks mono" aria-hidden="true">
+            <span style="left:0%">0</span>
+            <span style="left:8.33%">5</span>
+            <span style="left:20%">12</span>
+            <span style="left:80%">48</span>
+            <span style="left:100%">60</span>
+          </div>
         </div>
 
         <ul class="dims" id="dims"></ul>

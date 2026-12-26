@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0B0E12">
 <link rel="stylesheet" href="/assets/css/fonts.css">
 <style>
-  :root { --ink-950:#0b0e12; --ink-900:#131820; --ink-300:#a5afba; --ink-50:#f4f6f8; --blue:#87a5ff; --line:rgba(165,175,186,.13); }
+  :root { --ink-950:#0b0e12; --ink-900:#131820; --ink-300:#a5afba; --ink-50:#f4f6f8; --blue:#87a5ff; --green:#68d3a4; --line:rgba(165,175,186,.13); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
@@ -18,6 +18,13 @@
     color: var(--ink-50); font-family: "Inter Tight", system-ui, sans-serif;
     display: grid; place-items: center; padding: 24px; text-align: center;
   }
+  .brand {
+    position: fixed; top: 18px; left: 24px;
+    display: inline-flex; align-items: center; gap: 9px;
+    font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 600; font-size: 1.05rem;
+    letter-spacing: -.02em; color: var(--ink-50); text-decoration: none;
+  }
+  .brand svg { width: 26px; height: 26px; }
   .code {
     font-family: "JetBrains Mono", monospace; font-size: .72rem; letter-spacing: .18em;
     text-transform: uppercase; color: var(--blue); margin-bottom: 18px;
@@ -26,6 +33,7 @@
        font-size: clamp(2rem, 6vw, 3.6rem); letter-spacing: -.04em; line-height: 1;
        margin: 0 0 14px; }
   p { color: var(--ink-300); max-width: 42ch; margin: 0 auto 28px; line-height: 1.6; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   a.btn {
     display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
     background: linear-gradient(180deg, #9db6ff, var(--blue)); color: #071432;
@@ -33,17 +41,35 @@
     padding: 13px 22px; border-radius: 99px;
     box-shadow: 0 8px 30px -8px rgba(135,165,255,.75);
   }
-  a.alt { color: var(--ink-300); text-decoration: none; font-size: .86rem; margin-left: 18px; }
-  a.alt:hover { color: var(--ink-50); }
+  a.alt {
+    display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+    border: 1px solid rgba(165,175,186,.24); color: var(--ink-50);
+    font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 500; font-size: .92rem;
+    padding: 13px 22px; border-radius: 99px; background: rgba(19,24,32,.5);
+  }
+  a.alt:hover { border-color: rgba(135,165,255,.55); }
+  a.btn:focus-visible, a.alt:focus-visible, .brand:focus-visible {
+    outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 99px;
+  }
 </style>
 </head>
 <body>
+  <a class="brand" href="/" aria-label="Traelyx home">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="currentColor" stroke-opacity=".18"/>
+      <path d="M7 23c4.5-1.2 5.6-3.6 5.6-6.8 0-3.4 1.4-6.2 6.6-7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="20.4" cy="8.6" r="2.4" fill="#68d3a4"/>
+    </svg>
+    <span>traelyx</span>
+  </a>
   <main>
     <p class="code">404 · no such route</p>
     <h1>This page isn’t part of the drive.</h1>
     <p>Traelyx is one page — the telemetry replay, the Drive DNA signature and the source live there.</p>
-    <a class="btn" href="/">Back to the landing page</a>
-    <a class="alt" href="https://github.com/atrx07/Traelyx-Web">Read the source ↗</a>
+    <div class="actions">
+      <a class="btn" href="/">Back to the landing page</a>
+      <a class="alt" href="https://github.com/atrx07/Traelyx-Web">Read the source ↗</a>
+    </div>
   </main>
 </body>
 </html>
